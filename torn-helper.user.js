@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.11
+// @version      1.7.12
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3028,7 +3028,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.11', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.12', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -5223,15 +5223,19 @@
   function lang0() { try { return curLang(); } catch (e) { return 'en'; } }
   setInterval(bseTick, 1500);
   /* Şirket çalışanları: tek tuşla herkesi eğit */
-  var ctrBusy = false;
+  var ctrBusy = false; /* 1.7.12: one train per employee per click: key = data-user, hard cap = employees at start */
   function ctrEnabled() {
     var out = [], lis = document.querySelectorAll('ul.employee-list > li');
     for (var i = 0; i < lis.length; i++) { var b = lis[i].querySelector('.train .btn button.torn-btn'); if (b && !b.disabled) out.push([lis[i], b]); }
     return out;
   }
   function ctrKey(li) {
+    var du = li.getAttribute && li.getAttribute('data-user');
+    if (du) return 'u' + du;
+    var tl = li.querySelector('[href*="trainemp"]'), tm = tl && /[?&]ID=(\d+)/.exec(tl.getAttribute('href') || '');
+    if (tm) return 'u' + tm[1];
     var a = li.querySelector('a[href*="XID="]'), m = a && /XID=(\d+)/.exec(a.getAttribute('href') || '');
-    if (m) return 'x' + m[1];
+    if (m) return 'u' + m[1];
     var all = document.querySelectorAll('ul.employee-list > li');
     return 'i' + Array.prototype.indexOf.call(all, li) + ':' + (li.id || '');
   }
@@ -5245,10 +5249,18 @@
     try {
       var run = gmGet('ctr-run', null) || { at: Date.now(), n: 0 };
       if (!run.done) run.done = [];
+      if (!run.cap) { run.cap = ctrEnabled().length; gmSet('ctr-run', run); }
       for (var guard = 0; guard < 40; guard++) {
+        if (run.n >= run.cap) break;
         var list = ctrTodo(run); if (!list.length) break;
-        var li = list[0][0], b = list[0][1];
-        run.done.push(ctrKey(li)); run.n++; run.at = Date.now(); gmSet('ctr-run', run);
+        var li = list[0][0], b = list[0][1], key = ctrKey(li);
+        if (run.done.indexOf(key) >= 0) break;
+        /* shared 2-minute lock per employee: stops a second script instance, tab or reload from training the same person again */
+        var clk = gmGet('ctr-clk', null) || {}, nowT = Date.now();
+        Object.keys(clk).forEach(function (k0) { if (nowT - clk[k0] > 120000) delete clk[k0]; });
+        if (clk[key]) { run.done.push(key); gmSet('ctr-run', run); continue; }
+        clk[key] = nowT; gmSet('ctr-clk', clk);
+        run.done.push(key); run.n++; run.at = Date.now(); gmSet('ctr-run', run);
         b.click();
         var conf = await ctrWait(function () {
           var bs = li.querySelectorAll('.train-info button, .train-info a'), k;
@@ -5256,8 +5268,8 @@
           return null;
         }, 2500);
         if (conf) conf.click();
-        await ctrWait(function () { var bb = li.querySelector('.train .btn button.torn-btn'); return !bb || bb.disabled; }, 4000);
-        await ctrWait(function () { return false; }, 600);
+        await ctrWait(function () { if (!li.isConnected) return true; var bb = li.querySelector('.train .btn button.torn-btn'); return !bb || bb.disabled; }, 4000);
+        await ctrWait(function () { return false; }, 900);
       }
     } catch (e) {}
     gmSet('ctr-run', null); ctrBusy = false;
@@ -6779,7 +6791,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.11';
+  var TH_VER = '1.7.12';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
@@ -6880,6 +6892,7 @@
     ['1.6.77', 'n', ['Merit takibi: Go to hospital N times ödülü için hastaneye düşme sayısı okunuyor.'], ['Merit tracker: the hospital visits count is now read for the Go to hospital N times award.']],
     ['1.6.78', 'o', ['Ayarlara teçhizat kayıtları eklendi: bu cihazdaki rakip teçhizat kayıtlarını JSON olarak kopyalayabilir veya temizleyebilirsin (ileride ortak veri için hazırlık).'], ['Settings now has loadout records: copy the opponent loadouts saved on this device as JSON or clear them (preparation for shared data later).']],
     ['1.6.79', 'n', ['Teçhizat kaydına saldırı sonucu, kazanılan respect ve (API ile) rakip seviyesi eklendi. Merit takibinde Win N attacks ödülü için eşleştirme kuralı düzeltildi. Saldırı sayfasındaki zincir sayısı da kaydediliyor.'], ['Loadout records now also keep the attack result, respect gained and (via API) the opponent level. Fixed the matching rule for the Win N attacks merit. The chain count shown on the attack page is saved too.']],
+    ['1.7.12', 'o', ['Sirket Hepsini egit: ayni kisiye birden fazla train atma sorunu duzeltildi; her calisan en fazla 1 kez egitiliyor.'], ['Company Train all: fixed the same employee being trained several times; each employee is now trained at most once per click.']],
     ['1.7.11', 'o', ['Ingilizce arayuzde Paylasim dugmesi, kayit sayilari satiri, ust cubuktaki Enerji/Mutluluk/Can etiketleri ve enerji noktasi ipucu Turkce kaliyordu, duzeltildi.'], ['Fixed the Sharing button, the records line, the top-bar Energy/Happy/Life labels and the energy-dot tooltip staying in Turkish in the English UI.']],
     ['1.7.10', 'o', ['Telefon / Torn PDA: ust sari dugmeler dar ekranda tek bir TH dugmesinin arkasina saklandi (basinca acilir, secince kapanir); sayfa metnini ortmuyor.'], ['Phone / Torn PDA: on narrow screens the yellow top buttons are tucked behind a single TH button (tap to open, closes after a choice) so they no longer cover page text.']],
     ['1.7.09', 'o', ['Telefon / Torn PDA: Hizli Market ve SohbetAra pencereleri artik ustteki sari dugmelerin altinda aciliyor ve dugmeleri ortmuyor.'], ['Phone / Torn PDA: the Quick Market and ChatSearch windows now open below the yellow top buttons instead of covering them.']],
