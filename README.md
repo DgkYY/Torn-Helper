@@ -50,6 +50,7 @@ A Tampermonkey userscript that adds a helper panel to [Torn City](https://www.to
   - **Gym:** estimated gain for the next train (Vladar formula, calibrated from your last train). Gym dots come from the official API and from the gym panels you open yourself; the script never opens gym panels on its own and never presses a purchase button.
   - **Company:** a "TRAIN ALL" button above the employee list trains every employee who can be trained, one after another.
   - **Company profile:** between the two frames, a table shows which special unlocks at which star rating for that company type (unlocked ones are marked; Passive or job-point cost; data from tornstats.com).
+  - **Recruit (top bar):** finds the newest accounts that are factionless, low level and recently active, and prepares a message for each: the Message button copies your template ({name} is replaced) and opens the message page, you press Send yourself. It uses one API request per player scanned.
   - **Profile:** your age is also shown as years, months and days under the Age box.
   - **Stock Market:** a "$ amount" field above each Buy and Sell box fills in the share count for you (shortcuts like 5m or 250k work).
   - **Merit Tracker extras:** pin awards on top with a star; awards whose target is reached show 100%.
@@ -177,6 +178,7 @@ Found a bug or have an idea? Open an [issue](https://github.com/DgkYY/Torn-Helpe
   - **Gym:** sıradaki antrenman için tahmini kazanç (Vladar formülü, son antrenmanından kalibre edilir). Gym noktaları resmi API'den ve senin kendi açtığın gym panellerinden gelir; script gym panellerini kendiliğinden açmaz ve hiçbir satın alma düğmesine basmaz.
   - **Şirket:** çalışan listesinin üstündeki "HEPSİNİ EĞİT" düğmesi, eğitilebilen her çalışanı sırayla eğitir.
   - **Şirket profili:** iki çerçevenin arasındaki tablo, o şirket türünde hangi yıldızda hangi özelliğin açıldığını gösterir (açılmış olanlar işaretlenir; Pasif veya iş puanı maliyeti; veri tornstats.com).
+  - **OyuncuBul (üst çubuk):** factionsız, düşük seviyeli ve yakın zamanda aktif en yeni hesapları bulur, her biri için mesaj hazırlar: Mesaj düğmesi şablonunu kopyalar ({name} oyuncunun adıyla değişir) ve mesaj sayfasını açar, Gönder'e sen basarsın. Taranan her oyuncu için 1 API isteği harcar.
   - **Profil:** Age kutusunun altında yaşın yıl, ay ve gün olarak da yazılır.
   - **Borsa:** her Buy ve Sell kutusunun üstündeki "$ miktar" alanı hisse adedini senin yerine doldurur (5m, 250k gibi kısaltmalar çalışır).
   - **Merit Tracker ekleri:** ödülleri yıldızla üste sabitleme; hedefi tamamlanmış ödüller %100 gösterilir.
