@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.15
+// @version      1.7.16
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3028,7 +3028,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.15', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.16', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -6371,22 +6371,24 @@
     for (var i = 0; i < o.list.length; i++) if (o.list[i].id === p.id) return false;
     return true;
   }
-  function rcrStatus(txt, bad) { var el = document.querySelector('#th-rcr-pn .th-rcr-st'); if (el) { el.textContent = txt; el.style.color = bad ? '#f87171' : '#9ca3af'; } }
+  function rcrStatus(txt, bad) { var el = document.querySelector('#th-rcr-pn .th-rcr-st'); if (el) { el.textContent = txt; el.style.color = bad ? '#fca5a5' : '#d1d5db'; } }
+  var rcrSigV = '';
+  function rcrSig(o) { return o.list.map(function (z) { return z.id; }).join(',') + '|' + Object.keys(o.sent).length; }
   function rcrRender() {
     var pn = document.getElementById('th-rcr-pn'); if (!pn) return;
     var o = rcrLoad(), ls = pn.querySelector('.th-rcr-l'), h = '', day = 0, k;
     for (k in o.sent) if (Date.now() - o.sent[k] < 86400000) day++;
     var rows = o.list.slice().reverse();
-    if (!rows.length) h = '<div style="color:#9ca3af;font-weight:400;">' + T('Henüz aday yok. "Tara" düğmesine bas.', 'No candidates yet. Press "Scan".') + '</div>';
+    if (!rows.length) h = '<div style="color:#d1d5db;font-weight:400;">' + T('Henüz aday yok. "Tara" düğmesine bas.', 'No candidates yet. Press "Scan".') + '</div>';
     rows.forEach(function (p) {
-      h += '<div data-id="' + rcrEsc(p.id) + '" style="padding:4px 6px;margin-bottom:3px;background:#111827;border-radius:3px;font-weight:400;font-size:12px;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;">'
-        + '<a href="/profiles.php?XID=' + rcrEsc(p.id) + '" style="color:#60a5fa;text-decoration:none;font-weight:700;">' + rcrEsc(p.name) + '</a>'
-        + '<span style="color:#9ca3af;">[' + rcrEsc(p.id) + ']</span><span>Lv ' + rcrEsc(p.lvl) + '</span>'
-        + '<span style="color:#9ca3af;">' + rcrAgo(p.la) + '</span>' + (p.fac === -1 ? '<span style="color:#fbbf24;">' + T('faction ?', 'faction ?') + '</span>' : '')
-        + '<span style="flex:1"></span><button type="button" data-act="msg" style="cursor:pointer;">' + T('Mesaj', 'Message') + '</button>'
-        + '<button type="button" data-act="skip" title="' + T('Listeden kaldır', 'Remove from list') + '" style="cursor:pointer;">×</button></div>';
+      h += '<div data-id="' + rcrEsc(p.id) + '" style="padding:6px 8px;margin-bottom:4px;background:#111827;border-radius:4px;font-weight:400;font-size:14px;color:#f3f4f6;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;">'
+        + '<a href="/profiles.php?XID=' + rcrEsc(p.id) + '" style="color:#93c5fd;text-decoration:none;font-weight:700;">' + rcrEsc(p.name) + '</a>'
+        + '<span style="color:#d1d5db;">[' + rcrEsc(p.id) + ']</span><span>Lv ' + rcrEsc(p.lvl) + '</span>'
+        + '<span style="color:#d1d5db;">' + rcrAgo(p.la) + '</span>' + (p.fac === -1 ? '<span style="color:#fbbf24;">' + T('faction ?', 'faction ?') + '</span>' : '')
+        + '<span style="flex:1"></span><button type="button" data-act="msg">' + T('Mesaj', 'Message') + '</button>'
+        + '<button type="button" data-act="skip" title="' + T('Listeden kaldır', 'Remove from list') + '">×</button></div>';
     });
-    ls.innerHTML = h;
+    ls.innerHTML = h; rcrSigV = rcrSig(o);
     var ct = pn.querySelector('.th-rcr-ct'); if (ct) ct.textContent = T('Mesaj hazırlanan: ', 'Messages prepared: ') + Object.keys(o.sent).length + T(' (son 24 saat: ', ' (last 24 h: ') + day + ')';
   }
   async function rcrScan(n) {
@@ -6404,7 +6406,7 @@
         var id = o.next, p;
         try { p = await rcrProf(id); }
         catch (e3) { if (e3 && e3.message === 'rate' && !rcrStop) { rcrStatus(T('Torn istek bütçesi dolu, bekleniyor…', 'Waiting for the request budget…'), false); await mfSleep(8000); continue; } throw e3; }
-        done++; o = rcrLoad(); o.next = id - 1;
+        done++; o = rcrLoad(); o.next = Math.min(o.next || id, id - 1);
         if (p && rcrOk(p, o)) { o.list.push(p); found++; }
         rcrSave(o); rcrRender();
         rcrStatus(T('Taranan: ', 'Scanned: ') + done + '/' + n + ' · ID ' + id + ' · ' + T('bulunan: ', 'found: ') + found, false);
@@ -6430,17 +6432,18 @@
     if (ev) ev.preventDefault();
     var pn = document.getElementById('th-rcr-pn'); if (pn) { pn.remove(); return; }
     var o = rcrLoad(); pn = document.createElement('div'); pn.id = 'th-rcr-pn';
-    pn.style.cssText = 'position:fixed;top:48px;right:16px;width:380px;max-width:calc(100vw - 32px);z-index:2147483000;background:#1f2937;border:1px solid #374151;border-radius:6px;padding:8px;font:700 12px Arial,sans-serif;color:#e5e7eb;box-shadow:0 4px 14px rgba(0,0,0,.5);';
-    var inp = 'style="width:52px;background:#111827;color:#e5e7eb;border:1px solid #374151;border-radius:3px;padding:1px 3px;"';
-    pn.innerHTML = '<div style="margin-bottom:6px;color:#fbbf24;">' + T('Oyuncu bul (yeni, factionsız, aktif)', 'Recruit (new, factionless, active)') + '</div>'
+    pn.style.cssText = 'position:fixed;top:48px;right:16px;width:440px;max-width:calc(100vw - 24px);max-height:calc(100vh - 64px);overflow-y:auto;z-index:2147483000;background:#1f2937;border:1px solid #4b5563;border-radius:6px;padding:10px;font:700 14px Arial,sans-serif;color:#f3f4f6;box-shadow:0 4px 14px rgba(0,0,0,.5);';
+    var inp = 'style="width:60px;background:#111827;color:#e5e7eb;border:1px solid #374151;border-radius:3px;padding:3px 5px;"';
+    pn.innerHTML = '<style>#th-rcr-pn button{cursor:pointer;background:#374151;color:#f9fafb;border:1px solid #6b7280;border-radius:4px;padding:4px 10px;font:700 13px Arial,sans-serif;line-height:1.2;white-space:nowrap;}#th-rcr-pn button:hover{background:#4b5563;}#th-rcr-pn button[data-act=scan]{background:#b45309;border-color:#f59e0b;}#th-rcr-pn button[data-act=skip]{padding:4px 8px;}#th-rcr-pn label{color:#e5e7eb;}#th-rcr-pn input,#th-rcr-pn textarea{font-size:13px;}</style>'
+      + '<div style="margin-bottom:8px;color:#fbbf24;font-size:15px;">' + T('Oyuncu bul (yeni, factionsız, aktif)', 'Recruit (new, factionless, active)') + '</div>'
       + '<div style="display:flex;gap:6px;margin-bottom:6px;"><button type="button" data-act="scan" style="cursor:pointer;">' + T('Tara', 'Scan') + ' 25</button><button type="button" data-act="stop" style="cursor:pointer;">' + T('Durdur', 'Stop') + '</button><button type="button" data-act="reset" style="cursor:pointer;" title="' + T('Aramayı en yeni ID\'den yeniden başlat', 'Restart the search from the newest ID') + '">' + T('Baştan', 'Restart') + '</button></div>'
-      + '<div class="th-rcr-st" style="font-weight:400;color:#9ca3af;margin-bottom:6px;"></div>'
-      + '<div style="display:flex;flex-wrap:wrap;gap:4px 10px;margin-bottom:6px;font-weight:400;"><label>' + T('En çok seviye', 'Max level') + ' <input class="th-rcr-lv" type="number" min="1" max="100" value="' + rcrEsc(o.maxLvl) + '" ' + inp + '></label>'
+      + '<div class="th-rcr-st" style="font-weight:400;color:#d1d5db;margin-bottom:8px;font-size:13px;"></div>'
+      + '<div style="display:flex;flex-wrap:wrap;gap:4px 10px;margin-bottom:8px;font-weight:400;font-size:13px;"><label>' + T('En çok seviye', 'Max level') + ' <input class="th-rcr-lv" type="number" min="1" max="100" value="' + rcrEsc(o.maxLvl) + '" ' + inp + '></label>'
       + '<label>' + T('Son aktiflik (gün)', 'Active within (days)') + ' <input class="th-rcr-dy" type="number" min="1" max="30" value="' + rcrEsc(o.days) + '" ' + inp + '></label>'
-      + '<label>' + T('Başlangıç ID (isteğe bağlı)', 'Start ID (optional)') + ' <input class="th-rcr-sid" type="number" min="1" ' + inp.replace('52px', '84px') + '></label></div>'
+      + '<label>' + T('Başlangıç ID (isteğe bağlı)', 'Start ID (optional)') + ' <input class="th-rcr-sid" type="number" min="1" ' + inp.replace('60px', '90px') + '></label></div>'
       + '<div style="font-weight:400;margin-bottom:2px;">' + T('Mesaj şablonu ({name} = oyuncunun adı)', 'Message template ({name} = player name)') + '</div>'
       + '<textarea class="th-rcr-tp" rows="4" style="box-sizing:border-box;width:100%;background:#111827;color:#e5e7eb;border:1px solid #374151;border-radius:3px;padding:4px;font:400 12px Arial,sans-serif;margin-bottom:6px;"></textarea>'
-      + '<div class="th-rcr-l" style="max-height:260px;overflow-y:auto;"></div><div class="th-rcr-ct" style="font-weight:400;color:#9ca3af;margin-top:4px;"></div>';
+      + '<div class="th-rcr-l" style="max-height:300px;overflow-y:auto;"></div><div class="th-rcr-ct" style="font-weight:400;font-size:13px;color:#d1d5db;margin-top:6px;"></div>';
     document.body.appendChild(pn);
     pn.querySelector('.th-rcr-tp').value = typeof o.tpl === 'string' ? o.tpl : T(RCR_TPL_TR, RCR_TPL_EN);
     pn.addEventListener('click', function (e) {
@@ -6465,6 +6468,7 @@
   }
   function rcrTick() {
     var ex = document.getElementById('th-rcr-a');
+    if (document.getElementById('th-rcr-pn')) { try { if (rcrSig(rcrLoad()) !== rcrSigV) rcrRender(); } catch (e) {} }
     if (!ui.rcr) { if (ex) ex.remove(); var pp = document.getElementById('th-rcr-pn'); if (pp) pp.remove(); return; }
     if (ex) { var l1 = T('OyuncuBul', 'Recruit'); if (ex.textContent !== l1) { ex.textContent = l1; ex.title = T('Yeni oyuncuları bul ve mesaj hazırla', 'Find new players and prepare a message'); } return; }
     hdrBtn('th-rcr-a', T('OyuncuBul', 'Recruit'), T('Yeni oyuncuları bul ve mesaj hazırla', 'Find new players and prepare a message'), rcrToggle);
@@ -6995,7 +6999,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.15';
+  var TH_VER = '1.7.16';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
@@ -7096,6 +7100,7 @@
     ['1.6.77', 'n', ['Merit takibi: Go to hospital N times ödülü için hastaneye düşme sayısı okunuyor.'], ['Merit tracker: the hospital visits count is now read for the Go to hospital N times award.']],
     ['1.6.78', 'o', ['Ayarlara teçhizat kayıtları eklendi: bu cihazdaki rakip teçhizat kayıtlarını JSON olarak kopyalayabilir veya temizleyebilirsin (ileride ortak veri için hazırlık).'], ['Settings now has loadout records: copy the opponent loadouts saved on this device as JSON or clear them (preparation for shared data later).']],
     ['1.6.79', 'n', ['Teçhizat kaydına saldırı sonucu, kazanılan respect ve (API ile) rakip seviyesi eklendi. Merit takibinde Win N attacks ödülü için eşleştirme kuralı düzeltildi. Saldırı sayfasındaki zincir sayısı da kaydediliyor.'], ['Loadout records now also keep the attack result, respect gained and (via API) the opponent level. Fixed the matching rule for the Win N attacks merit. The chain count shown on the attack page is saved too.']],
+    ['1.7.16', 'o', ['OyuncuBul paneli daha okunakli: daha buyuk yazi, yuksek kontrastli renkler ve belirgin dugmeler. Mesaj veya x ile cikarilan oyuncu tum sekmelerde listeden kalkar ve sonraki taramalarda tekrar cikmaz.'], ['Recruit panel is easier to read: larger text, higher-contrast colors and clearly visible buttons. A player you press Message or x on disappears from the list in every open tab and is not found again by later scans.']],
     ['1.7.15', 'o', ['Yeni: ust cubukta OyuncuBul. En yeni, factionsiz ve yakin zamanda aktif dusuk seviyeli oyunculari bulur; her oyuncu icin Mesaj dugmesi sablonu kopyalar ve mesaj sayfasini acar (Gonder dugmesine sen basarsin).', 'Duzeltme: sirket yildiz tablosu Job Listing (joblist.php) sirket profil sayfasinda da gorunuyor.'], ['New: Recruit button in the top bar. Finds the newest, factionless, recently active low-level players; the Message button copies your template and opens the message page (you press Send yourself).', 'Fix: the company star table now also shows on the Job Listing (joblist.php) company profile page.']],
     ['1.7.14', 'o', ['Sirket profili yildiz tablosunun ayari "Gym, sirket ve esyalar" grubuna tasindi (Stock Shipments ayarinin altinda).'], ['The company profile star table setting moved to the "Gym, company and items" group (under the Stock Shipments setting).']],
     ['1.7.13', 'o', ['Sirket profillerinde iki cercevenin arasina, hangi yildizda hangi ozelligin acildigini gosteren tablo eklendi (acik olanlar isaretli).'], ['Company profiles: added a table between the two frames showing which special unlocks at which star rating (unlocked ones are marked).']],
