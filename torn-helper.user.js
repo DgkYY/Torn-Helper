@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.22
+// @version      1.7.23
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3055,7 +3055,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.22', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.23', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -6491,10 +6491,10 @@
     if (ev) ev.preventDefault();
     var pn = document.getElementById('th-rcr-pn'); if (pn) { pn.remove(); return; }
     var o = rcrLoad(); pn = document.createElement('div'); pn.id = 'th-rcr-pn';
-    pn.style.cssText = 'position:fixed;top:48px;right:16px;width:440px;max-width:calc(100vw - 24px);max-height:calc(100vh - 64px);overflow-y:auto;z-index:2147483000;background:#1f2937;border:1px solid #4b5563;border-radius:6px;padding:10px;font:700 14px Arial,sans-serif;color:#f3f4f6;box-shadow:0 4px 14px rgba(0,0,0,.5);';
+    pn.style.cssText = 'position:fixed;top:48px;right:16px;width:440px;box-sizing:border-box;max-width:calc(100vw - 16px);max-height:calc(100vh - 64px);overflow-y:auto;z-index:2147483000;background:#1f2937;border:1px solid #4b5563;border-radius:6px;padding:10px;font:700 14px Arial,sans-serif;color:#f3f4f6;box-shadow:0 4px 14px rgba(0,0,0,.5);';
     var inp = 'style="width:60px;background:#111827;color:#e5e7eb;border:1px solid #374151;border-radius:3px;padding:3px 5px;"';
-    pn.innerHTML = '<style>#th-rcr-pn button{cursor:pointer;background:#374151;color:#f9fafb;border:1px solid #6b7280;border-radius:4px;padding:4px 10px;font:700 13px Arial,sans-serif;line-height:1.2;white-space:nowrap;}#th-rcr-pn button:hover{background:#4b5563;}#th-rcr-pn button[data-act=scan]{background:#b45309;border-color:#f59e0b;}#th-rcr-pn button[data-act=skip]{padding:4px 8px;}#th-rcr-pn label{color:#e5e7eb;}#th-rcr-pn input,#th-rcr-pn textarea{font-size:13px;}</style>'
-      + '<div style="margin-bottom:8px;color:#fbbf24;font-size:15px;">' + T('Oyuncu bul (yeni, factionsız, aktif)', 'Recruit (new, factionless, active)') + '</div>'
+    pn.innerHTML = '<style>#th-rcr-pn button[data-act=close]{padding:2px 10px;font-size:18px;line-height:1.1;}#th-rcr-pn button{cursor:pointer;background:#374151;color:#f9fafb;border:1px solid #6b7280;border-radius:4px;padding:4px 10px;font:700 13px Arial,sans-serif;line-height:1.2;white-space:nowrap;}#th-rcr-pn button:hover{background:#4b5563;}#th-rcr-pn button[data-act=scan]{background:#b45309;border-color:#f59e0b;}#th-rcr-pn button[data-act=skip]{padding:4px 8px;}#th-rcr-pn label{color:#e5e7eb;}#th-rcr-pn input,#th-rcr-pn textarea{font-size:13px;}</style>'
+      + '<div style="margin-bottom:8px;color:#fbbf24;font-size:15px;display:flex;align-items:center;justify-content:space-between;gap:8px;"><span>' + T('Oyuncu bul (yeni, factionsız, aktif)', 'Recruit (new, factionless, active)') + '</span><button type="button" data-act="close" title="' + T('Kapat', 'Close') + '" aria-label="' + T('Kapat', 'Close') + '">×</button></div>'
       + '<div style="display:flex;gap:6px;margin-bottom:6px;"><button type="button" data-act="scan" style="cursor:pointer;">' + T('Tara', 'Scan') + ' 25</button><button type="button" data-act="stop" style="cursor:pointer;">' + T('Durdur', 'Stop') + '</button><button type="button" data-act="reset" style="cursor:pointer;" title="' + T('Aramayı en yeni ID\'den yeniden başlat', 'Restart the search from the newest ID') + '">' + T('Baştan', 'Restart') + '</button></div>'
       + '<div class="th-rcr-st" style="font-weight:400;color:#d1d5db;margin-bottom:8px;font-size:13px;"></div>'
       + '<div style="display:flex;flex-wrap:wrap;gap:4px 10px;margin-bottom:8px;font-weight:400;font-size:13px;"><label>' + T('En çok seviye', 'Max level') + ' <input class="th-rcr-lv" type="number" min="1" max="100" value="' + rcrEsc(o.maxLvl) + '" ' + inp + '></label>'
@@ -6514,7 +6514,8 @@
     pn.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('button[data-act]'); if (!b) return;
       var act = b.getAttribute('data-act'), row = b.closest('[data-id]'), id = row && row.getAttribute('data-id');
-      if (act === 'scan') rcrScan(25);
+      if (act === 'close') pn.remove();
+      else if (act === 'scan') rcrScan(25);
       else if (act === 'stop') rcrStop = true;
       else if (act === 'reset') { var z = rcrLoad(); z.next = 0; rcrSave(z); rcrStatus(T('Sonraki taramada en yeni ID\'den başlanacak.', 'The next scan starts from the newest ID.'), false); }
       else if (act === 'msg' && id) rcrMsg(id);
@@ -7067,7 +7068,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.22';
+  var TH_VER = '1.7.23';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
@@ -7168,6 +7169,7 @@
     ['1.6.77', 'n', ['Merit takibi: Go to hospital N times ödülü için hastaneye düşme sayısı okunuyor.'], ['Merit tracker: the hospital visits count is now read for the Go to hospital N times award.']],
     ['1.6.78', 'o', ['Ayarlara teçhizat kayıtları eklendi: bu cihazdaki rakip teçhizat kayıtlarını JSON olarak kopyalayabilir veya temizleyebilirsin (ileride ortak veri için hazırlık).'], ['Settings now has loadout records: copy the opponent loadouts saved on this device as JSON or clear them (preparation for shared data later).']],
     ['1.6.79', 'n', ['Teçhizat kaydına saldırı sonucu, kazanılan respect ve (API ile) rakip seviyesi eklendi. Merit takibinde Win N attacks ödülü için eşleştirme kuralı düzeltildi. Saldırı sayfasındaki zincir sayısı da kaydediliyor.'], ['Loadout records now also keep the attack result, respect gained and (via API) the opponent level. Fixed the matching rule for the Win N attacks merit. The chain count shown on the attack page is saved too.']],
+    ['1.7.23', 'o', ['OyuncuBul paneline kapatma dugmesi eklendi; panel telefonda ekrandan tasmiyor.'], ['Added a close button to the Recruit panel; the panel no longer overflows the screen on phones.']],
     ['1.7.22', 'o', ['Ana ekran iki sekme oldu: Bireysel (Halloween / Mug, Yurtdisi fiyatlari) ve Faction (Ranked War, Faction yonetimi). Son kullandigin sekme hatirlanir.'], ['Home screen now has two tabs: Personal (Halloween / Mug, Abroad prices) and Faction (Ranked War, Faction management). The last tab you used is remembered.']],
     ['1.7.21', 'o', ['Ana ekran iki basliga ayrildi: Faction (Ranked War, Faction yonetimi) ve Diger (Halloween / Mug, Yurtdisi fiyatlari).'], ['Home screen is split into two headings: Faction (Ranked War, Faction management) and Other (Halloween / Mug, Abroad prices).']],
     ['1.7.20', 'o', ['Faction yonetiminde yeni Recruit sekmesi: ekip kodu durumu, aday ve mesaj sayilari, Recruit panelini acan dugme.'], ['Faction management has a new Recruit tab: team code status, candidate and message counts, and a button that opens the Recruit panel.']],
