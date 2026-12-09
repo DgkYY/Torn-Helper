@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.18
+// @version      1.7.19
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3028,7 +3028,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.18', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.19', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -6323,7 +6323,7 @@
   setInterval(chsTick, 1500);
 
   /* Recruit: find new, factionless, recently active players and prepare a message. The Torn API is read-only, so YOU press Send on the message page. */
-  var rcrBusy = false, rcrStop = false;
+  var rcrBusy = false, rcrStop = false, rcrTmT = 0;
   function rcrEsc(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   var RCR_TPL_TR = 'Selam {name}! Torn\'a hoş geldin. Yeni kurduğumuz samimi bir faction\'ız, aktif oyuncu arıyoruz ve başlangıçta yardımcı oluruz. İlgilenirsen cevap yaz, detayı anlatayım.';
   var RCR_TPL_EN = 'Hi {name}! Welcome to Torn. We are a new, friendly faction looking for active players, and we are happy to help you get started. If you are interested, reply here and I will tell you more.';
@@ -6334,6 +6334,35 @@
     return o;
   }
   function rcrSave(o) { if (o.list.length > 300) o.list.splice(0, o.list.length - 300); gmSet('rcr', o); }
+  /* Team sync: the shared "already messaged" list. Only player IDs and a team code leave the device (never the API key). */
+  var rcrSyncBusy = false, rcrSyncAt = 0;
+  function rcrTeamOk(o) { return typeof o.team === 'string' && o.team.length >= 10; }
+  function rcrSyncStatus(txt, bad) { var el = document.querySelector('#th-rcr-pn .th-rcr-sy'); if (el) { el.textContent = txt; el.style.color = bad ? '#fca5a5' : '#d1d5db'; } }
+  async function rcrSync(force) {
+    var o = rcrLoad(); if (!rcrTeamOk(o) || rcrSyncBusy) return;
+    if (!force && Date.now() - rcrSyncAt < 10000) return;
+    rcrSyncBusy = true; rcrSyncAt = Date.now();
+    try {
+      var pend = (o.pend || []).slice(0, 100);
+      if (pend.length) {
+        var a = await srvReq('POST', '/v1/rcr/sent', { schema: 1, team: o.team, ids: pend.map(Number) });
+        if (a.status !== 200) throw new Error(a.status === 404 || a.status === 0 ? 'srv' : (a.json && a.json.error) || ('http ' + a.status));
+        o = rcrLoad(); o.pend = (o.pend || []).filter(function (x) { return pend.indexOf(x) < 0; }); rcrSave(o);
+      }
+      var r = await srvReq('POST', '/v1/rcr/list', { schema: 1, team: o.team, since: o.pull || 0 });
+      if (r.status !== 200 || !r.json || !r.json.ids) throw new Error((r.json && r.json.error) || ('http ' + r.status));
+      o = rcrLoad(); var add = 0, i, pr;
+      for (i = 0; i < r.json.ids.length; i++) { pr = r.json.ids[i]; var id = String(pr[0]); if (!o.sent[id]) { o.sent[id] = pr[1] * 1000; add++; } }
+      var before = o.list.length; o.list = o.list.filter(function (z) { return !o.sent[z.id]; });
+      o.pull = r.json.now || o.pull || 0; rcrSave(o);
+      rcrSyncStatus(T('Ekip listesi: eşitlendi (', 'Team list: synced (') + (function (d) { return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); })(new Date()) + (add ? ', +' + add : '') + ')', false);
+      if (add || before !== o.list.length) rcrRender();
+    } catch (e) {
+      rcrSyncStatus(T('Ekip listesi: hata (', 'Team list: error (') + (e && e.message || e) + ')', true);
+    }
+    rcrSyncBusy = false;
+  }
+  function rcrMark(id) { var o = rcrLoad(); o.sent[id] = Date.now(); o.list = o.list.filter(function (z) { return z.id !== id; }); if (rcrTeamOk(o)) { o.pend = o.pend || []; if (o.pend.indexOf(id) < 0) o.pend.push(id); } rcrSave(o); rcrRender(); if (rcrTeamOk(o)) rcrSync(true); }
   function rcrAgo(sec) {
     var d = Math.max(0, Math.floor(Date.now() / 1000 - sec)), m = Math.floor(d / 60), h = Math.floor(m / 60), dd = Math.floor(h / 24);
     if (!sec) return '?';
@@ -6396,7 +6425,7 @@
   async function rcrScan(n) {
     if (rcrBusy) return;
     if (!keyOk()) { rcrStatus(T('Önce API anahtarını kaydet (Torn-Helper ana ekranı).', 'Save your API key first (Torn-Helper home screen).'), true); return; }
-    rcrBusy = true; rcrStop = false;
+    rcrBusy = true; rcrStop = false; await rcrSync(true);
     var o = rcrLoad(), done = 0, found = 0, sid = Number((document.querySelector('#th-rcr-pn .th-rcr-sid') || {}).value) || 0;
     try {
       if (sid > 0) { o.next = sid; o.max = Math.max(o.max || 0, sid); }
@@ -6408,6 +6437,7 @@
         var id = o.next, p;
         try { p = await rcrProf(id); }
         catch (e3) { if (e3 && e3.message === 'rate' && !rcrStop) { rcrStatus(T('Torn istek bütçesi dolu, bekleniyor…', 'Waiting for the request budget…'), false); await mfSleep(8000); continue; } throw e3; }
+        if (done % 5 === 4) await rcrSync(false);
         done++; o = rcrLoad(); o.next = Math.min(o.next || id, id - 1);
         if (p && rcrOk(p, o)) { o.list.push(p); found++; }
         rcrSave(o); rcrRender();
@@ -6425,7 +6455,7 @@
     if (!p) return;
     var tpl = typeof o.tpl === 'string' ? o.tpl : T(RCR_TPL_TR, RCR_TPL_EN), txt = tpl.replace(/\{name\}/g, p.name);
     try { GM_setClipboard(txt); } catch (e) {}
-    o.sent[id] = Date.now(); o.list = o.list.filter(function (z) { return z.id !== id; }); rcrSave(o); rcrRender();
+    rcrMark(id);
     toast(T('Mesaj kopyalandı', 'Message copied'), T('Mesaj sayfasında Ctrl+V ile yapıştır, konuyu yaz ve Gönder\'e bas.', 'On the message page paste with Ctrl+V, type a subject and press Send.'), 7000);
     var w = null; try { w = window.open('/messages.php#/p=compose&XID=' + id, '_blank'); } catch (e2) {}
     if (!w) location.href = '/messages.php#/p=compose&XID=' + id;
@@ -6443,10 +6473,16 @@
       + '<div style="display:flex;flex-wrap:wrap;gap:4px 10px;margin-bottom:8px;font-weight:400;font-size:13px;"><label>' + T('En çok seviye', 'Max level') + ' <input class="th-rcr-lv" type="number" min="1" max="100" value="' + rcrEsc(o.maxLvl) + '" ' + inp + '></label>'
       + '<label>' + T('Son aktiflik (gün)', 'Active within (days)') + ' <input class="th-rcr-dy" type="number" min="1" max="30" value="' + rcrEsc(o.days) + '" ' + inp + '></label>'
       + '<label>' + T('Başlangıç ID (isteğe bağlı)', 'Start ID (optional)') + ' <input class="th-rcr-sid" type="number" min="1" ' + inp.replace('60px', '90px') + '></label></div>'
+      + '<div style="font-weight:400;font-size:13px;margin-bottom:2px;">' + T('Ekip kodu (yöneticilerle ortak, en az 10 karakter)', 'Team code (shared with your officers, at least 10 characters)') + '</div>'
+      + '<input class="th-rcr-tm" type="password" autocomplete="off" maxlength="64" ' + inp.replace('width:60px;', 'box-sizing:border-box;width:100%;margin-bottom:4px;') + '>'
+      + '<div class="th-rcr-sy" style="font-weight:400;font-size:13px;color:#d1d5db;margin-bottom:8px;"></div>'
       + '<div style="font-weight:400;margin-bottom:2px;">' + T('Mesaj şablonu ({name} = oyuncunun adı)', 'Message template ({name} = player name)') + '</div>'
       + '<textarea class="th-rcr-tp" rows="4" style="box-sizing:border-box;width:100%;background:#111827;color:#e5e7eb;border:1px solid #374151;border-radius:3px;padding:4px;font:400 12px Arial,sans-serif;margin-bottom:6px;"></textarea>'
       + '<div class="th-rcr-l" style="max-height:300px;overflow-y:auto;"></div><div class="th-rcr-ct" style="font-weight:400;font-size:13px;color:#d1d5db;margin-top:6px;"></div>';
     document.body.appendChild(pn);
+    pn.querySelector('.th-rcr-tm').value = o.team || '';
+    rcrSyncStatus(rcrTeamOk(o) ? T('Ekip listesi: bağlanıyor…', 'Team list: connecting…') : T('Ekip kodu yok: liste yalnızca bu cihazda tutulur.', 'No team code: the list stays on this device only.'), false);
+    rcrSync(true);
     pn.querySelector('.th-rcr-tp').value = typeof o.tpl === 'string' ? o.tpl : T(RCR_TPL_TR, RCR_TPL_EN);
     pn.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('button[data-act]'); if (!b) return;
@@ -6455,11 +6491,12 @@
       else if (act === 'stop') rcrStop = true;
       else if (act === 'reset') { var z = rcrLoad(); z.next = 0; rcrSave(z); rcrStatus(T('Sonraki taramada en yeni ID\'den başlanacak.', 'The next scan starts from the newest ID.'), false); }
       else if (act === 'msg' && id) rcrMsg(id);
-      else if (act === 'skip' && id) { var z2 = rcrLoad(); z2.sent[id] = Date.now(); z2.list = z2.list.filter(function (q) { return q.id !== id; }); rcrSave(z2); rcrRender(); }
+      else if (act === 'skip' && id) rcrMark(id);
     });
     pn.addEventListener('input', function (e) {
       var z = rcrLoad(), c = e.target.className || '';
       if (c.indexOf('th-rcr-tp') >= 0) z.tpl = e.target.value;
+      else if (c.indexOf('th-rcr-tm') >= 0) { z.team = String(e.target.value || '').trim().slice(0, 64); z.pull = 0; clearTimeout(rcrTmT); rcrTmT = setTimeout(function () { rcrSave(z); if (rcrTeamOk(z)) { var zz = rcrLoad(); zz.pend = Object.keys(zz.sent); rcrSave(zz); rcrSync(true); } else rcrSyncStatus(T('Ekip kodu yok: liste yalnızca bu cihazda tutulur.', 'No team code: the list stays on this device only.'), false); }, 700); return; }
       else if (c.indexOf('th-rcr-lv') >= 0) z.maxLvl = Math.max(1, Math.min(100, Number(e.target.value) || 30));
       else if (c.indexOf('th-rcr-dy') >= 0) z.days = Math.max(1, Math.min(30, Number(e.target.value) || 2));
       else return;
@@ -6470,6 +6507,7 @@
   }
   function rcrTick() {
     var ex = document.getElementById('th-rcr-a');
+    if (ui.rcr && Date.now() - rcrSyncAt > (document.getElementById('th-rcr-pn') ? 15000 : 60000)) rcrSync(false);
     if (document.getElementById('th-rcr-pn')) { try { if (rcrSig(rcrLoad()) !== rcrSigV) rcrRender(); } catch (e) {} }
     if (!ui.rcr) { if (ex) ex.remove(); var pp = document.getElementById('th-rcr-pn'); if (pp) pp.remove(); return; }
     if (ex) { var l1 = T('OyuncuBul', 'Recruit'); if (ex.textContent !== l1) { ex.textContent = l1; ex.title = T('Yeni oyuncuları bul ve mesaj hazırla', 'Find new players and prepare a message'); } return; }
@@ -7001,7 +7039,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.18';
+  var TH_VER = '1.7.19';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
@@ -7102,6 +7140,7 @@
     ['1.6.77', 'n', ['Merit takibi: Go to hospital N times ödülü için hastaneye düşme sayısı okunuyor.'], ['Merit tracker: the hospital visits count is now read for the Go to hospital N times award.']],
     ['1.6.78', 'o', ['Ayarlara teçhizat kayıtları eklendi: bu cihazdaki rakip teçhizat kayıtlarını JSON olarak kopyalayabilir veya temizleyebilirsin (ileride ortak veri için hazırlık).'], ['Settings now has loadout records: copy the opponent loadouts saved on this device as JSON or clear them (preparation for shared data later).']],
     ['1.6.79', 'n', ['Teçhizat kaydına saldırı sonucu, kazanılan respect ve (API ile) rakip seviyesi eklendi. Merit takibinde Win N attacks ödülü için eşleştirme kuralı düzeltildi. Saldırı sayfasındaki zincir sayısı da kaydediliyor.'], ['Loadout records now also keep the attack result, respect gained and (via API) the opponent level. Fixed the matching rule for the Win N attacks merit. The chain count shown on the attack page is saved too.']],
+    ['1.7.19', 'o', ['OyuncuBul: ekip kodu ile ortak "mesaj atildi" listesi. Ayni kodu giren yoneticiler birbirinin mesaj attigi oyunculara tekrar mesaj atmaz. Sunucuya sadece oyuncu ID si ve ekip kodu gider.'], ['Recruit: shared "already messaged" list via a team code. Officers who enter the same code never message the same player twice. Only player IDs and the team code are sent to the server, never your API key.']],
     ['1.7.18', 'o', ['Telefonda Siradaki gym satiri tek satira sigacak kadar kisaltildi.'], ['On phones the Next gym line is short enough to fit on one line.']],
     ['1.7.17', 'o', ['Telefonda (PDA) Gym sayfasindaki Siradaki gym satiri kisaldi ve kutudan tasmiyor.'], ['On phones (PDA) the Next gym line on the Gym page is shorter and no longer overflows its box.']],
     ['1.7.16', 'o', ['OyuncuBul paneli daha okunakli: daha buyuk yazi, yuksek kontrastli renkler ve belirgin dugmeler. Mesaj veya x ile cikarilan oyuncu tum sekmelerde listeden kalkar ve sonraki taramalarda tekrar cikmaz.'], ['Recruit panel is easier to read: larger text, higher-contrast colors and clearly visible buttons. A player you press Message or x on disappears from the list in every open tab and is not found again by later scans.']],
