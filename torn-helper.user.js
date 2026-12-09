@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.17
+// @version      1.7.18
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3028,7 +3028,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.17', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.18', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -5781,7 +5781,7 @@
     var pc = Number(pm[1]), cur = Math.round(th * pc / 100), left = Math.max(0, th - cur);
     var txt = T('Sıradaki gym: ', 'Next gym: ') + nm + ' · %' + pc + ' · ' + cur.toLocaleString('en-US') + '/' + th.toLocaleString('en-US') + ' E · ' + T('kalan ≈ ', 'left ≈ ') + left.toLocaleString('en-US') + ' E';
     var full = txt;
-    if (hdrIsNarrow()) txt = T('Sıradaki gym: ', 'Next gym: ') + nm + ' · %' + pc + ' · ' + T('kalan ≈ ', 'left ≈ ') + left.toLocaleString('en-US') + ' E';
+    if (hdrIsNarrow()) txt = T('Sıradaki: ', 'Next: ') + nm + ' · %' + pc + ' · ≈' + left.toLocaleString('en-US') + ' E';
     if (old && old.textContent === txt && old.parentNode === tx) return;
     if (old) old.remove();
     var el = document.createElement('p'); el.id = 'th-gnx'; el.style.cssText = 'color:#fbbf24;font-weight:700;' + (hdrIsNarrow() ? 'font-size:12px;line-height:1.25;margin:2px 0 0;' : ''); el.textContent = txt;
@@ -7001,7 +7001,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.17';
+  var TH_VER = '1.7.18';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
@@ -7102,6 +7102,7 @@
     ['1.6.77', 'n', ['Merit takibi: Go to hospital N times ödülü için hastaneye düşme sayısı okunuyor.'], ['Merit tracker: the hospital visits count is now read for the Go to hospital N times award.']],
     ['1.6.78', 'o', ['Ayarlara teçhizat kayıtları eklendi: bu cihazdaki rakip teçhizat kayıtlarını JSON olarak kopyalayabilir veya temizleyebilirsin (ileride ortak veri için hazırlık).'], ['Settings now has loadout records: copy the opponent loadouts saved on this device as JSON or clear them (preparation for shared data later).']],
     ['1.6.79', 'n', ['Teçhizat kaydına saldırı sonucu, kazanılan respect ve (API ile) rakip seviyesi eklendi. Merit takibinde Win N attacks ödülü için eşleştirme kuralı düzeltildi. Saldırı sayfasındaki zincir sayısı da kaydediliyor.'], ['Loadout records now also keep the attack result, respect gained and (via API) the opponent level. Fixed the matching rule for the Win N attacks merit. The chain count shown on the attack page is saved too.']],
+    ['1.7.18', 'o', ['Telefonda Siradaki gym satiri tek satira sigacak kadar kisaltildi.'], ['On phones the Next gym line is short enough to fit on one line.']],
     ['1.7.17', 'o', ['Telefonda (PDA) Gym sayfasindaki Siradaki gym satiri kisaldi ve kutudan tasmiyor.'], ['On phones (PDA) the Next gym line on the Gym page is shorter and no longer overflows its box.']],
     ['1.7.16', 'o', ['OyuncuBul paneli daha okunakli: daha buyuk yazi, yuksek kontrastli renkler ve belirgin dugmeler. Mesaj veya x ile cikarilan oyuncu tum sekmelerde listeden kalkar ve sonraki taramalarda tekrar cikmaz.'], ['Recruit panel is easier to read: larger text, higher-contrast colors and clearly visible buttons. A player you press Message or x on disappears from the list in every open tab and is not found again by later scans.']],
     ['1.7.15', 'o', ['Yeni: ust cubukta OyuncuBul. En yeni, factionsiz ve yakin zamanda aktif dusuk seviyeli oyunculari bulur; her oyuncu icin Mesaj dugmesi sablonu kopyalar ve mesaj sayfasini acar (Gonder dugmesine sen basarsin).', 'Duzeltme: sirket yildiz tablosu Job Listing (joblist.php) sirket profil sayfasinda da gorunuyor.'], ['New: Recruit button in the top bar. Finds the newest, factionless, recently active low-level players; the Message button copies your template and opens the message page (you press Send yourself).', 'Fix: the company star table now also shows on the Job Listing (joblist.php) company profile page.']],
