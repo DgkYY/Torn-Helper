@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.29
+// @version      1.7.30
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3099,7 +3099,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.29', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.30', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -6656,16 +6656,11 @@
       if (wrpPr.busy) msg = T('fiyatlar yükleniyor…', 'loading prices…');
       else if (wrpPr.err === 'key') msg = T('Değerler için Torn API anahtarı gerekir.', 'A Torn API key is needed for values.');
       else if (wrpPr.err && wrpPr.err !== 'key' && !Object.keys(wrpPr.q).length) msg = T('Fiyatlar alınamadı (', 'Prices unavailable (') + wrpPr.err + ')';
-      else msg = T('Piyasa değeri (en ucuz ilan): ', 'Market value (lowest listing): ') + wrpMoney(sum) + (parts.length ? ' (' + parts.join(', ') + ')' : '') + (bad ? ' · ' + bad + T(' kalem fiyatsız', ' unpriced') : '');
+      else msg = T('Piyasa değeri (en ucuz ilan): ', 'Market value (lowest listing): ') + wrpMoney(sum) + (bad ? ' · ' + bad + T(' kalem fiyatsız', ' unpriced') : '');
       d.textContent = msg;
+      if (parts.length && !wrpPr.busy && !wrpPr.err) { var d2 = document.createElement('div'); d2.style.cssText = 'font:400 11px Arial,sans-serif;color:#d1d5db;margin-top:2px;'; d2.textContent = parts.join(' · '); d.appendChild(d2); }
       c.el.parentNode.insertBefore(d, c.el.nextSibling); last = d;
     });
-    if (last && cand.length > 1 && !wrpPr.busy && !wrpPr.err) {
-      var s2 = document.createElement('div'); s2.className = 'th-wrp';
-      s2.style.cssText = 'text-align:center;font:700 14px Arial,sans-serif;color:#86efac;padding:6px 8px 8px;';
-      s2.textContent = T('Tüm ödüllerin toplamı (en ucuz ilan): ', 'Total of all rewards (lowest listing): ') + wrpMoney(total) + (miss ? ' · ' + miss + T(' kalem fiyatsız', ' unpriced') : '');
-      last.parentNode.insertBefore(s2, last.nextSibling);
-    }
   }
   setInterval(wrpTick, 1500);
   document.addEventListener('th-rcr-open', function () { if (ui.rcr && !document.getElementById('th-rcr-pn')) rcrToggle(); });
@@ -7195,7 +7190,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.29';
+  var TH_VER = '1.7.30';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
@@ -7296,6 +7291,7 @@
     ['1.6.77', 'n', ['Merit takibi: Go to hospital N times ödülü için hastaneye düşme sayısı okunuyor.'], ['Merit tracker: the hospital visits count is now read for the Go to hospital N times award.']],
     ['1.6.78', 'o', ['Ayarlara teçhizat kayıtları eklendi: bu cihazdaki rakip teçhizat kayıtlarını JSON olarak kopyalayabilir veya temizleyebilirsin (ileride ortak veri için hazırlık).'], ['Settings now has loadout records: copy the opponent loadouts saved on this device as JSON or clear them (preparation for shared data later).']],
     ['1.6.79', 'n', ['Teçhizat kaydına saldırı sonucu, kazanılan respect ve (API ile) rakip seviyesi eklendi. Merit takibinde Win N attacks ödülü için eşleştirme kuralı düzeltildi. Saldırı sayfasındaki zincir sayısı da kaydediliyor.'], ['Loadout records now also keep the attack result, respect gained and (via API) the opponent level. Fixed the matching rule for the Win N attacks merit. The chain count shown on the attack page is saved too.']],
+    ['1.7.30', 'o', ['War raporu: iki tarafin odullerini toplayan genel toplam satiri kaldirildi. Her tarafin odul toplami kendi satirinda, esya dokumu altinda kucuk yaziyla.'], ['War report: removed the combined total of both sides. Each side shows its own reward total on its own line, with the item breakdown in small text below.']],
     ['1.7.29', 'o', ['War raporu odul degeri artik Item Market en ucuz ilan fiyatina gore hesaplanir (Quick Market ile ayni rakam); ilan yoksa ortalama, o da yoksa Torn piyasa degeri kullanilir.'], ['War report reward value now uses the cheapest Item Market listing (the same number Quick Market shows); falls back to the average, then Torn\'s market value.']],
     ['1.7.28', 'o', ['Ranked war raporunda kazanilan odullerin (cache vb.) piyasa degeri her faction icin ve toplam olarak gosterilir. Ayarlardan kapatilabilir.'], ['The ranked war report now shows the market value of the rewards (caches etc.) for each faction and in total. Can be switched off in Settings.']],
     ['1.7.27', 'o', ['Ranked War: son savasin rakibi eskisinden farkliysa skor kutusunda Bu rakibi yukle dugmesi cikar; eski savas Eski savas diye isaretlenir. Savas bitince ya da factionu birakinca eski war skoru ve rakip artik takili kalmiyor. Yeni Rakibi temizle dugmesi, bitmis savasta skor kutusunda da cikar. Skor kutusu Bitti / Baslamasina / Devam ediyor durumlarini dogru gosterir.'], ['Ranked War: if your latest war is against a different enemy than the loaded one, the score box offers a Load this enemy button and marks the old war as Older war. An old war score and enemy no longer stay stuck after a war ends or you leave the faction. New Clear enemy button, also shown in the score box once a war is over. The score box shows Finished / Starts in / In progress correctly.']],
