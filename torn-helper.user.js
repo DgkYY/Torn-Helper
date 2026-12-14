@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.28
+// @version      1.7.29
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3099,7 +3099,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.28', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.29', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -6587,32 +6587,27 @@
   }
 
   /* Ranked war report: market value of the rewards ("received 1,018 bonus respect, 1x Medium Arms Cache") */
-  var wrpPr = { names: {}, at: 0, busy: false, err: '' }, wrpKey = '';
+  var wrpPr = { q: {}, at: 0, busy: false, err: '' }, wrpKey = '';
   function wrpMoney(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
-  function wrpLoadPrices() {
+  /* Price = cheapest Item Market listing (same number Quick Market shows); falls back to the average, then Torn's market value */
+  function wrpLoadPrices(names) {
     if (wrpPr.busy) return;
-    try { var p = JSON.parse(LS.getItem('torn-itemprices-v1') || 'null'); if (p && p.names && Date.now() - (p.at || 0) < 6 * 3600000) { wrpPr.names = p.names; wrpPr.at = p.at; return; } } catch (e) {}
-    if (!keyOk()) { wrpPr.err = 'key'; return; }
-    if (wrpPr.err && Date.now() - (wrpPr.errAt || 0) < 120000) return;
-    wrpPr.busy = true;
+    var need = names.filter(function (n) { var c = wrpPr.q[n]; return !c || Date.now() - c.at > 600000; });
+    if (!need.length) return;
+    var key = keyOk(); if (!key) { wrpPr.err = 'key'; return; }
+    if (wrpPr.err && wrpPr.err !== 'key' && Date.now() - (wrpPr.errAt || 0) < 120000) return;
+    wrpPr.busy = true; wrpPr.err = '';
     (async function () {
       try {
-        if (!(await mfTake())) throw new Error('rate');
-        var r = await gmFetch('https://api.torn.com/torn/?selections=items&key=' + encodeURIComponent(keyOk()) + '&comment=torn-helper');
-        var j = await r.json();
-        if (j && j.error) throw new Error('api ' + (j.error.code || ''));
-        var items = j && j.items; if (!items) throw new Error('shape');
-        var list = Array.isArray(items) ? items : Object.keys(items).map(function (k) { return Object.assign({ id: k }, items[k]); });
-        var map = {}, names = {};
-        list.forEach(function (it) {
-          if (!it) return;
-          var v = it.value && it.value.market_price != null ? it.value.market_price : (it.market_value != null ? it.market_value : null); v = Number(v);
-          if (!isFinite(v) || v <= 0) return;
-          map[String(it.id)] = v; if (it.name) names[String(it.name).trim().toLowerCase()] = v;
-        });
-        if (!Object.keys(names).length) throw new Error('empty');
-        wrpPr.names = names; wrpPr.at = Date.now(); wrpPr.err = '';
-        LS.setItem('torn-itemprices-v1', JSON.stringify({ at: wrpPr.at, map: map, names: names }));
+        var ids = await mfIds(key), mv = gmGet('item-mv', {}) || {};
+        for (var i = 0; i < need.length; i++) {
+          var n = need[i], id = ids[n], price = 0, src = '';
+          if (!id) { wrpPr.q[n] = { p: 0, at: Date.now() }; continue; }
+          try { var q = await mfQuote(key, id); if (q.l && q.l[0] && q.l[0].p > 0) { price = q.l[0].p; src = 'low'; } else if (q.avg > 0) { price = q.avg; src = 'avg'; } } catch (e) { if (String(e && e.message || e).indexOf('sınırına') > -1 || /limit/i.test(String(e && e.message))) throw e; }
+          if (!price && mv[id]) { price = Number(mv[id]); src = 'mv'; }
+          wrpPr.q[n] = { p: price, at: Date.now(), src: src };
+        }
+        wrpPr.at = Date.now();
       } catch (e) { wrpPr.err = String(e && e.message || e); wrpPr.errAt = Date.now(); }
       wrpPr.busy = false; wrpKey = '';
     })();
@@ -6644,13 +6639,14 @@
     if (!cand.length) return;
     wrpKey = key;
     document.querySelectorAll('.th-wrp').forEach(function (x) { x.remove(); });
-    wrpLoadPrices();
+    var allN = {}; cand.forEach(function (c) { var pp = wrpParse(c.t); if (pp) pp.items.forEach(function (it) { allN[it.n.toLowerCase()] = 1; }); });
+    wrpLoadPrices(Object.keys(allN));
     var total = 0, miss = 0, last = null;
     cand.forEach(function (c) {
       var p = wrpParse(c.t); if (!p) return;
       var sum = p.cash, parts = [], bad = 0;
       p.items.forEach(function (it) {
-        var v = wrpPr.names[it.n.toLowerCase()];
+        var qq = wrpPr.q[it.n.toLowerCase()], v = qq && qq.p;
         if (v) { sum += v * it.q; parts.push(it.q + '× ' + it.n + ' ' + wrpMoney(v * it.q)); } else bad++;
       });
       total += sum; miss += bad;
@@ -6659,15 +6655,15 @@
       var msg;
       if (wrpPr.busy) msg = T('fiyatlar yükleniyor…', 'loading prices…');
       else if (wrpPr.err === 'key') msg = T('Değerler için Torn API anahtarı gerekir.', 'A Torn API key is needed for values.');
-      else if (wrpPr.err && !Object.keys(wrpPr.names).length) msg = T('Fiyatlar alınamadı (', 'Prices unavailable (') + wrpPr.err + ')';
-      else msg = T('Piyasa değeri: ', 'Market value: ') + wrpMoney(sum) + (parts.length ? ' (' + parts.join(', ') + ')' : '') + (bad ? ' · ' + bad + T(' kalem fiyatsız', ' unpriced') : '');
+      else if (wrpPr.err && wrpPr.err !== 'key' && !Object.keys(wrpPr.q).length) msg = T('Fiyatlar alınamadı (', 'Prices unavailable (') + wrpPr.err + ')';
+      else msg = T('Piyasa değeri (en ucuz ilan): ', 'Market value (lowest listing): ') + wrpMoney(sum) + (parts.length ? ' (' + parts.join(', ') + ')' : '') + (bad ? ' · ' + bad + T(' kalem fiyatsız', ' unpriced') : '');
       d.textContent = msg;
       c.el.parentNode.insertBefore(d, c.el.nextSibling); last = d;
     });
     if (last && cand.length > 1 && !wrpPr.busy && !wrpPr.err) {
       var s2 = document.createElement('div'); s2.className = 'th-wrp';
       s2.style.cssText = 'text-align:center;font:700 14px Arial,sans-serif;color:#86efac;padding:6px 8px 8px;';
-      s2.textContent = T('Tüm ödüllerin toplam piyasa değeri: ', 'Total market value of all rewards: ') + wrpMoney(total) + (miss ? ' · ' + miss + T(' kalem fiyatsız', ' unpriced') : '');
+      s2.textContent = T('Tüm ödüllerin toplamı (en ucuz ilan): ', 'Total of all rewards (lowest listing): ') + wrpMoney(total) + (miss ? ' · ' + miss + T(' kalem fiyatsız', ' unpriced') : '');
       last.parentNode.insertBefore(s2, last.nextSibling);
     }
   }
@@ -7199,7 +7195,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.28';
+  var TH_VER = '1.7.29';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
@@ -7300,6 +7296,7 @@
     ['1.6.77', 'n', ['Merit takibi: Go to hospital N times ödülü için hastaneye düşme sayısı okunuyor.'], ['Merit tracker: the hospital visits count is now read for the Go to hospital N times award.']],
     ['1.6.78', 'o', ['Ayarlara teçhizat kayıtları eklendi: bu cihazdaki rakip teçhizat kayıtlarını JSON olarak kopyalayabilir veya temizleyebilirsin (ileride ortak veri için hazırlık).'], ['Settings now has loadout records: copy the opponent loadouts saved on this device as JSON or clear them (preparation for shared data later).']],
     ['1.6.79', 'n', ['Teçhizat kaydına saldırı sonucu, kazanılan respect ve (API ile) rakip seviyesi eklendi. Merit takibinde Win N attacks ödülü için eşleştirme kuralı düzeltildi. Saldırı sayfasındaki zincir sayısı da kaydediliyor.'], ['Loadout records now also keep the attack result, respect gained and (via API) the opponent level. Fixed the matching rule for the Win N attacks merit. The chain count shown on the attack page is saved too.']],
+    ['1.7.29', 'o', ['War raporu odul degeri artik Item Market en ucuz ilan fiyatina gore hesaplanir (Quick Market ile ayni rakam); ilan yoksa ortalama, o da yoksa Torn piyasa degeri kullanilir.'], ['War report reward value now uses the cheapest Item Market listing (the same number Quick Market shows); falls back to the average, then Torn\'s market value.']],
     ['1.7.28', 'o', ['Ranked war raporunda kazanilan odullerin (cache vb.) piyasa degeri her faction icin ve toplam olarak gosterilir. Ayarlardan kapatilabilir.'], ['The ranked war report now shows the market value of the rewards (caches etc.) for each faction and in total. Can be switched off in Settings.']],
     ['1.7.27', 'o', ['Ranked War: son savasin rakibi eskisinden farkliysa skor kutusunda Bu rakibi yukle dugmesi cikar; eski savas Eski savas diye isaretlenir. Savas bitince ya da factionu birakinca eski war skoru ve rakip artik takili kalmiyor. Yeni Rakibi temizle dugmesi, bitmis savasta skor kutusunda da cikar. Skor kutusu Bitti / Baslamasina / Devam ediyor durumlarini dogru gosterir.'], ['Ranked War: if your latest war is against a different enemy than the loaded one, the score box offers a Load this enemy button and marks the old war as Older war. An old war score and enemy no longer stay stuck after a war ends or you leave the faction. New Clear enemy button, also shown in the score box once a war is over. The score box shows Finished / Starts in / In progress correctly.']],
     ['1.7.26', 'o', ['Dil bayraklarinin yaninda ? dugmesi: scriptin ne yaptigini ve nasil kullanildigini anlatan kisa Nasil kullanilir bolumu.'], ['A ? button next to the language flags opens a short How to use section explaining what the script does and how to use it.']],
