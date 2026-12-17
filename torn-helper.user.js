@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.30
+// @version      1.7.31
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3099,7 +3099,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.30', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.31', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -6407,6 +6407,10 @@
   function rcrSave(o) { if (o.list.length > 300) o.list.splice(0, o.list.length - 300); gmSet('rcr', o); }
   /* Team sync: the shared "already messaged" list. Only player IDs and a team code leave the device (never the API key). */
   var rcrSyncBusy = false, rcrSyncAt = 0;
+  function rcrNoTeamMsg(v) {
+    v = String(v || '');
+    return v.length > 0 && v.length < 10 ? T('Ekip kodu çok kısa (' + v.length + '/10): en az 10 karakter olmalı.', 'Team code too short (' + v.length + '/10): it needs at least 10 characters.') : T('Ekip kodu yok: liste yalnızca bu cihazda tutulur.', 'No team code: the list stays on this device only.');
+  }
   function rcrTeamOk(o) { return typeof o.team === 'string' && o.team.length >= 10; }
   function rcrSyncStatus(txt, bad) { var el = document.querySelector('#th-rcr-pn .th-rcr-sy'); if (el) { el.textContent = txt; el.style.color = bad ? '#fca5a5' : '#d1d5db'; } }
   async function rcrSync(force) {
@@ -6552,7 +6556,7 @@
       + '<div class="th-rcr-l" style="max-height:300px;overflow-y:auto;"></div><div class="th-rcr-ct" style="font-weight:400;font-size:13px;color:#d1d5db;margin-top:6px;"></div>';
     document.body.appendChild(pn);
     pn.querySelector('.th-rcr-tm').value = o.team || '';
-    rcrSyncStatus(rcrTeamOk(o) ? T('Ekip listesi: bağlanıyor…', 'Team list: connecting…') : T('Ekip kodu yok: liste yalnızca bu cihazda tutulur.', 'No team code: the list stays on this device only.'), false);
+    rcrSyncStatus(rcrTeamOk(o) ? T('Ekip listesi: bağlanıyor…', 'Team list: connecting…') : rcrNoTeamMsg(o.team), false);
     rcrSync(true);
     pn.querySelector('.th-rcr-tp').value = typeof o.tpl === 'string' ? o.tpl : T(RCR_TPL_TR, RCR_TPL_EN);
     pn.addEventListener('click', function (e) {
@@ -6568,7 +6572,7 @@
     pn.addEventListener('input', function (e) {
       var z = rcrLoad(), c = e.target.className || '';
       if (c.indexOf('th-rcr-tp') >= 0) z.tpl = e.target.value;
-      else if (c.indexOf('th-rcr-tm') >= 0) { z.team = String(e.target.value || '').trim().slice(0, 64); z.pull = 0; clearTimeout(rcrTmT); rcrTmT = setTimeout(function () { rcrSave(z); if (rcrTeamOk(z)) { var zz = rcrLoad(); zz.pend = Object.keys(zz.sent); rcrSave(zz); rcrSync(true); } else rcrSyncStatus(T('Ekip kodu yok: liste yalnızca bu cihazda tutulur.', 'No team code: the list stays on this device only.'), false); }, 700); return; }
+      else if (c.indexOf('th-rcr-tm') >= 0) { z.team = String(e.target.value || '').trim().slice(0, 64); z.pull = 0; clearTimeout(rcrTmT); rcrTmT = setTimeout(function () { rcrSave(z); if (rcrTeamOk(z)) { var zz = rcrLoad(); zz.pend = Object.keys(zz.sent); rcrSave(zz); rcrSync(true); } else rcrSyncStatus(rcrNoTeamMsg(z.team), false); }, 700); return; }
       else if (c.indexOf('th-rcr-lv') >= 0) z.maxLvl = Math.max(1, Math.min(100, Number(e.target.value) || 30));
       else if (c.indexOf('th-rcr-dy') >= 0) z.days = Math.max(1, Math.min(30, Number(e.target.value) || 2));
       else return;
@@ -7190,7 +7194,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.30';
+  var TH_VER = '1.7.31';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
@@ -7291,6 +7295,7 @@
     ['1.6.77', 'n', ['Merit takibi: Go to hospital N times ödülü için hastaneye düşme sayısı okunuyor.'], ['Merit tracker: the hospital visits count is now read for the Go to hospital N times award.']],
     ['1.6.78', 'o', ['Ayarlara teçhizat kayıtları eklendi: bu cihazdaki rakip teçhizat kayıtlarını JSON olarak kopyalayabilir veya temizleyebilirsin (ileride ortak veri için hazırlık).'], ['Settings now has loadout records: copy the opponent loadouts saved on this device as JSON or clear them (preparation for shared data later).']],
     ['1.6.79', 'n', ['Teçhizat kaydına saldırı sonucu, kazanılan respect ve (API ile) rakip seviyesi eklendi. Merit takibinde Win N attacks ödülü için eşleştirme kuralı düzeltildi. Saldırı sayfasındaki zincir sayısı da kaydediliyor.'], ['Loadout records now also keep the attack result, respect gained and (via API) the opponent level. Fixed the matching rule for the Win N attacks merit. The chain count shown on the attack page is saved too.']],
+    ['1.7.31', 'o', ['Recruit: ekip kodu 10 karakterden kisaysa artik "kod yok" yerine "cok kisa (9/10)" uyarisi gosterilir.'], ['Recruit: a team code shorter than 10 characters now shows "too short (9/10)" instead of "no team code".']],
     ['1.7.30', 'o', ['War raporu: iki tarafin odullerini toplayan genel toplam satiri kaldirildi. Her tarafin odul toplami kendi satirinda, esya dokumu altinda kucuk yaziyla.'], ['War report: removed the combined total of both sides. Each side shows its own reward total on its own line, with the item breakdown in small text below.']],
     ['1.7.29', 'o', ['War raporu odul degeri artik Item Market en ucuz ilan fiyatina gore hesaplanir (Quick Market ile ayni rakam); ilan yoksa ortalama, o da yoksa Torn piyasa degeri kullanilir.'], ['War report reward value now uses the cheapest Item Market listing (the same number Quick Market shows); falls back to the average, then Torn\'s market value.']],
     ['1.7.28', 'o', ['Ranked war raporunda kazanilan odullerin (cache vb.) piyasa degeri her faction icin ve toplam olarak gosterilir. Ayarlardan kapatilabilir.'], ['The ranked war report now shows the market value of the rewards (caches etc.) for each faction and in total. Can be switched off in Settings.']],
