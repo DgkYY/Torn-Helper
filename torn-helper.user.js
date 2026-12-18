@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.36
+// @version      1.7.37
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3211,7 +3211,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.36', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.37', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -6610,6 +6610,7 @@
     ls.innerHTML = h; rcrSigV = rcrSig(o);
     var ct = pn.querySelector('.th-rcr-ct'); if (ct) ct.textContent = T('Mesaj hazırlanan: ', 'Messages prepared: ') + Object.keys(o.sent).length + T(' (son 24 saat: ', ' (last 24 h: ') + day + ')';
   }
+  var rcrTried = {};
   async function rcrScan(n) {
     if (rcrBusy) return;
     if (!keyOk()) { rcrStatus(T('Önce API anahtarını kaydet (Torn-Helper ana ekranı).', 'Save your API key first (Torn-Helper home screen).'), true); return; }
@@ -6617,22 +6618,24 @@
     var o = rcrLoad(), done = 0, found = 0, sid = Number((document.querySelector('#th-rcr-pn .th-rcr-sid') || {}).value) || 0;
     try {
       if (sid > 0) { o.next = sid; o.max = Math.max(o.max || 0, sid); }
-      if (!o.next) {
+      if (o.rnd && !o.max) { rcrStatus(T('En yeni hesap ID\'si aranıyor…', 'Looking for the newest account ID…'), false); o.max = await rcrFindMax(o.max); rcrSave(o); }
+      if (!o.rnd && !o.next) {
         rcrStatus(T('En yeni hesap ID\'si aranıyor…', 'Looking for the newest account ID…'), false);
         o.max = await rcrFindMax(o.max); o.next = o.max; rcrSave(o);
       }
-      while (done < n && !rcrStop && o.next > 1) {
+      while (done < n && !rcrStop && (o.rnd || o.next > 1)) {
         var id = o.next, p;
+        if (o.rnd) { for (var tr = 0; tr < 8; tr++) { id = Math.max(1, Math.floor(o.max - o.max * Math.pow(Math.random(), 3))); if (!o.sent[id] && !rcrTried[id]) break; } rcrTried[id] = 1; }
         try { p = await rcrProf(id); }
         catch (e3) { if (e3 && e3.message === 'rate' && !rcrStop) { rcrStatus(T('Torn istek bütçesi dolu, bekleniyor…', 'Waiting for the request budget…'), false); await mfSleep(8000); continue; } throw e3; }
         if (done % 5 === 4) await rcrSync(false);
-        done++; o = rcrLoad(); o.next = Math.min(o.next || id, id - 1);
+        done++; o = rcrLoad(); if (!o.rnd) o.next = Math.min(o.next || id, id - 1);
         if (p && rcrOk(p, o)) { o.list.push(p); found++; }
         rcrSave(o); rcrRender();
         rcrStatus(T('Taranan: ', 'Scanned: ') + done + '/' + n + ' · ID ' + id + ' · ' + T('bulunan: ', 'found: ') + found, false);
         await mfSleep(1800);
       }
-      rcrStatus((rcrStop ? T('Durduruldu. ', 'Stopped. ') : T('Bitti. ', 'Done. ')) + T('Bulunan: ', 'Found: ') + found + ' · ' + T('sonraki ID: ', 'next ID: ') + o.next, false);
+      rcrStatus((rcrStop ? T('Durduruldu. ', 'Stopped. ') : T('Bitti. ', 'Done. ')) + T('Bulunan: ', 'Found: ') + found + ' · ' + (o.rnd ? T('rastgele mod', 'random mode') : T('sonraki ID: ', 'next ID: ') + o.next), false);
     } catch (e) {
       rcrStatus(e && e.wait ? T('Torn istek sınırı. Bir dakika sonra tekrar dene.', 'Torn rate limit. Try again in a minute.') : (e && e.message === 'rate' ? T('İstek sınırı dolu, biraz bekle.', 'Request budget is full, wait a bit.') : T('Hata: ', 'Error: ') + (e && e.message || e)), true);
     }
@@ -6659,7 +6662,7 @@
       + '<div style="display:flex;gap:6px;margin-bottom:6px;"><button type="button" data-act="scan" style="cursor:pointer;">' + T('Tara', 'Scan') + ' 25</button><button type="button" data-act="stop" style="cursor:pointer;">' + T('Durdur', 'Stop') + '</button><button type="button" data-act="reset" style="cursor:pointer;" title="' + T('Aramayı en yeni ID\'den yeniden başlat', 'Restart the search from the newest ID') + '">' + T('Baştan', 'Restart') + '</button><button type="button" data-act="clear" style="cursor:pointer;" title="' + T('Listedeki tüm adayları temizle', 'Clear all candidates from the list') + '">' + T('Listeyi temizle', 'Clear list') + '</button></div>'
       + '<div class="th-rcr-st" style="font-weight:400;color:#d1d5db;margin-bottom:8px;font-size:13px;"></div>'
       + '<div style="display:flex;flex-wrap:wrap;gap:4px 10px;margin-bottom:8px;font-weight:400;font-size:13px;"><label>' + T('En az seviye', 'Min level') + ' <input class="th-rcr-mn" type="number" min="0" max="100" value="' + rcrEsc(o.minLvl || 0) + '" ' + inp + '></label><label>' + T('En çok seviye', 'Max level') + ' <input class="th-rcr-lv" type="number" min="1" max="100" value="' + rcrEsc(o.maxLvl) + '" ' + inp + '></label>'
-      + '<label>' + T('Son aktiflik (gün)', 'Active within (days)') + ' <input class="th-rcr-dy" type="number" min="1" max="30" value="' + rcrEsc(o.days) + '" ' + inp + '></label>'
+      + '<label title="' + T('Yeni hesaplarla sınırlı kalmadan tüm hesaplardan rastgele ID dener (yeni ID\'ler daha sık)', 'Tries random IDs across all accounts instead of only the newest ones (newer IDs are picked more often)') + '"><input class="th-rcr-rn" type="checkbox" ' + (o.rnd ? 'checked' : '') + '> ' + T('Tüm hesaplar (rastgele)', 'All accounts (random)') + '</label><label>' + T('Son aktiflik (gün)', 'Active within (days)') + ' <input class="th-rcr-dy" type="number" min="1" max="30" value="' + rcrEsc(o.days) + '" ' + inp + '></label>'
       + '<label>' + T('Başlangıç ID (isteğe bağlı)', 'Start ID (optional)') + ' <input class="th-rcr-sid" type="number" min="1" ' + inp.replace('60px', '90px') + '></label></div>'
       + '<div style="font-weight:400;font-size:13px;margin-bottom:2px;">' + T('Ekip kodu (yöneticilerle ortak, en az 10 karakter)', 'Team code (shared with your officers, at least 10 characters)') + '</div>'
       + '<input class="th-rcr-tm" type="password" autocomplete="off" maxlength="64" ' + inp.replace('width:60px;', 'box-sizing:border-box;width:100%;margin-bottom:4px;') + '>'
@@ -6690,6 +6693,7 @@
       var z = rcrLoad(), c = e.target.className || '';
       if (c.indexOf('th-rcr-tp') >= 0) z.tpl = e.target.value;
       else if (c.indexOf('th-rcr-tm') >= 0) { z.team = String(e.target.value || '').trim().slice(0, 64); z.pull = 0; clearTimeout(rcrTmT); rcrTmT = setTimeout(function () { rcrSave(z); if (rcrTeamOk(z)) { var zz = rcrLoad(); zz.pend = Object.keys(zz.sent); rcrSave(zz); rcrSync(true); } else rcrSyncStatus(rcrNoTeamMsg(z.team), false); }, 700); return; }
+      else if (c.indexOf('th-rcr-rn') >= 0) z.rnd = !!e.target.checked;
       else if (c.indexOf('th-rcr-mn') >= 0) z.minLvl = Math.max(0, Math.min(100, Number(e.target.value) || 0));
       else if (c.indexOf('th-rcr-lv') >= 0) z.maxLvl = Math.max(1, Math.min(100, Number(e.target.value) || 30));
       else if (c.indexOf('th-rcr-dy') >= 0) z.days = Math.max(1, Math.min(30, Number(e.target.value) || 2));
@@ -7381,7 +7385,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.36';
+  var TH_VER = '1.7.37';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
@@ -7482,6 +7486,7 @@
     ['1.6.77', 'n', ['Merit takibi: Go to hospital N times ödülü için hastaneye düşme sayısı okunuyor.'], ['Merit tracker: the hospital visits count is now read for the Go to hospital N times award.']],
     ['1.6.78', 'o', ['Ayarlara teçhizat kayıtları eklendi: bu cihazdaki rakip teçhizat kayıtlarını JSON olarak kopyalayabilir veya temizleyebilirsin (ileride ortak veri için hazırlık).'], ['Settings now has loadout records: copy the opponent loadouts saved on this device as JSON or clear them (preparation for shared data later).']],
     ['1.6.79', 'n', ['Teçhizat kaydına saldırı sonucu, kazanılan respect ve (API ile) rakip seviyesi eklendi. Merit takibinde Win N attacks ödülü için eşleştirme kuralı düzeltildi. Saldırı sayfasındaki zincir sayısı da kaydediliyor.'], ['Loadout records now also keep the attack result, respect gained and (via API) the opponent level. Fixed the matching rule for the Win N attacks merit. The chain count shown on the attack page is saved too.']],
+    ['1.7.37', 'o', ['Recruit: "Tum hesaplar (rastgele)" secenegi. Sadece en yeni ID lerden degil, tum hesaplardan rastgele ID deneyip faction siz + aktif + seviye araligina uyanlari bulur (yeni ID ler daha sik secilir).'], ['Recruit: new "All accounts (random)" option. Instead of only the newest IDs, it tries random IDs across all accounts and keeps factionless + active + in-level-range players (newer IDs are picked more often).']],
     ['1.7.36', 'o', ['Recruit: En az seviye kutusu eklendi; tarama bu seviyenin ustundekileri (dahil) bulur. 0 = sinir yok.'], ['Recruit: new Min level box; the scan only finds players at or above that level. 0 = no limit.']],
     ['1.7.35', 'o', ['Recruit: Mesaj dugmesi artik mesaj yazma sayfasi yerine oyuncunun profilini acar (metin yine kopyalanir).'], ['Recruit: the Message button now opens the player profile instead of the compose page (text is still copied).']],
     ['1.7.34', 'o', ['Recruit: Listeyi temizle dugmesi (iki kez basinca temizler). Mesaj / x ile isaretlenen kisi artik her durumda aninda listeden silinir ve tekrar bulunmaz.'], ['Recruit: new Clear list button (press twice to confirm). A player marked with Message / x is now always removed from the list instantly and never found again.']],
