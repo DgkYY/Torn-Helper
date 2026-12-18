@@ -12,6 +12,11 @@ Discord bot for **Meet Your Makers [MyM]**, running on Cloudflare Workers (free 
 | `/balance member:all` | Council | Everyone's balance + the faction total |
 | `/oc` | Everyone | Open OCs, filled/empty slots, CPR and problems |
 | `/inactive` | Council | Members inactive 3+ days and members not in an OC |
+| `/withdraw amount:<50m / 1.5b / all>` | Everyone | Sends a withdrawal request to the Council (checked against your faction balance) |
+
+## Withdrawals
+
+Torn's API is read-only, so the bot never moves money. `/withdraw` checks the member's faction balance and posts a request card in the alert channel (or `WITHDRAW_CHANNEL_ID` if set), pinging the Council. A Council member pays it in Torn by hand, then clicks **✅ Paid** or **❌ Deny**. The card is updated and the member gets a DM. One open request per member.
 
 ## Automatic alerts (in the alert channel)
 

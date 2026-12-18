@@ -55,12 +55,12 @@ globalThis.fetch = async (input, init = {}) => {
   }
   if (url.host === 'discord.com') {
     discordCalls.push({ method: init.method, path: url.pathname, body: init.body ? JSON.parse(init.body) : null });
-    return new Response(init.method === 'PUT' || init.method === 'DELETE' ? null : '{}', { status: init.method === 'PUT' || init.method === 'DELETE' ? 204 : 200 });
+    return new Response(init.method === 'PUT' || init.method === 'DELETE' ? null : JSON.stringify({ id: url.pathname.includes('@me/channels') ? 'DM1' : 'MSG1' }), { status: init.method === 'PUT' || init.method === 'DELETE' ? 204 : 200 });
   }
   throw new Error('unexpected fetch ' + url);
 };
 class KV { constructor() { this.m = new Map(); }
-  async get(k) { return this.m.get(k) ?? null; } async put(k, v) { this.m.set(k, v); }
+  async get(k) { return this.m.get(k) ?? null; } async put(k, v) { this.m.set(k, v); } async delete(k) { this.m.delete(k); }
   async list({ prefix }) { return { keys: [...this.m.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }; } }
 const env = { TORN_API_KEY: 'TESTKEY', DISCORD_TOKEN: 'T', DISCORD_PUBLIC_KEY: pubHex, DISCORD_APP_ID: 'APP', GUILD_ID: 'G',
   ALERT_CHANNEL_ID: 'CH', COUNCIL_ROLE_ID: 'COUNCIL', MEMBER_ROLE_ID: 'MYM', FACTION_ID: '56879', INACTIVE_DAYS: '3', MIN_CPR: '70',
@@ -185,7 +185,7 @@ console.log('\nAll tests passed');
   const r = await worker.fetch(new Request('https://bot.example/setup'), env, ctx());
   assert.equal(r.status, 200);
   const put = discordCalls.find((d) => d.method === 'PUT' && d.path === '/api/v10/applications/APP/guilds/G/commands');
-  assert.ok(put && put.body.length === 4);
+  assert.ok(put && put.body.length === 5);
   discordCalls.length = 0;
   await env.STATE.put('commands', 'old');
   let c = ctx(); await worker.scheduled({ cron: '*/30 * * * *' }, env, c); await c.done();
@@ -195,4 +195,58 @@ console.log('\nAll tests passed');
   assert.equal(discordCalls.filter((d) => d.path.endsWith('/commands')).length, 0);
   console.log('✓ command self-registration');
 }
-console.log('All tests passed (incl. setup)');
+
+// 12. Withdrawals
+{
+  assert.equal(_test.parseAmount('50m', 0), 50_000_000);
+  assert.equal(_test.parseAmount('1.5b', 0), 1_500_000_000);
+  assert.equal(_test.parseAmount('$250,000', 0), 250000);
+  assert.equal(_test.parseAmount('all', 123), 123);
+  assert.ok(Number.isNaN(_test.parseAmount('lots', 0)));
+
+  let r = await interact('withdraw', [{ name: 'amount', value: '50m' }]);
+  assert.match(r.reply, /only have \$12,000,000/);
+  r = await interact('withdraw', [{ name: 'amount', value: 'abc' }]);
+  assert.match(r.reply, /Write the amount/);
+  r = await interact('withdraw', [{ name: 'amount', value: '5m' }], { user: '555' });
+  assert.match(r.reply, /Run `\/verify`/);
+
+  r = await interact('withdraw', [{ name: 'amount', value: '10m' }]);
+  assert.match(r.reply, /Request sent: \*\*\$10,000,000/);
+  const card = r.calls.find((c) => c.method === 'POST' && c.path === '/api/v10/channels/CH/messages');
+  assert.match(card.body.content, /<@&COUNCIL>.*Withdrawal request/s);
+  assert.match(card.body.content, /Dan\*\* \[4\]/);
+  assert.deepEqual(card.body.allowed_mentions, { roles: ['COUNCIL'] });
+  const paidId = card.body.components[0].components[0].custom_id;
+  assert.match(paidId, /^wd:paid:\d+$/);
+
+  r = await interact('withdraw', [{ name: 'amount', value: '1m' }]);
+  assert.match(r.reply, /already have a pending/);
+
+  async function click(custom_id, roles) {
+    discordCalls.length = 0;
+    const c = ctx();
+    const body = JSON.stringify({ type: 3, token: 'TOK', data: { custom_id }, member: { user: { id: '111', username: 'yinx' }, nick: 'YinxYang', roles, permissions: '0' } });
+    const res = await worker.fetch(await signed(body), env, c);
+    await c.done();
+    return { res: await res.json(), calls: [...discordCalls] };
+  }
+  let b = await click(paidId, []);
+  assert.equal(b.res.type, 4); assert.match(b.res.data.content, /Only the Council/);
+  b = await click(paidId, ['COUNCIL']);
+  assert.equal(b.res.type, 7);
+  assert.match(b.res.data.content, /Paid\*\* by YinxYang/);
+  assert.deepEqual(b.res.data.components, []);
+  assert.ok(b.calls.some((c) => c.path === '/api/v10/channels/DM1/messages' && /has been paid/.test(c.body.content)));
+  b = await click(paidId, ['COUNCIL']);
+  assert.match(b.res.data.content, /Already paid by YinxYang/);
+
+  r = await interact('withdraw', [{ name: 'amount', value: 'all' }]);
+  assert.match(r.reply, /\$12,000,000/);
+  const denyId = r.calls.find((c) => c.path === '/api/v10/channels/CH/messages').body.components[0].components[1].custom_id;
+  b = await click(denyId, ['COUNCIL']);
+  assert.match(b.res.data.content, /Denied\*\* by YinxYang/);
+  assert.ok(b.calls.some((c) => /was denied/.test(c.body?.content || '')));
+  console.log('✓ withdrawals');
+}
+console.log('All tests passed (incl. setup + withdrawals)');

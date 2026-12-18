@@ -279,8 +279,13 @@ const COMMAND_DEFS = [
   },
   { name: 'oc', description: 'Show open Organized Crimes and any problems' },
   { name: 'inactive', description: 'Council: inactive members and members not in an OC' },
+  {
+    name: 'withdraw',
+    description: 'Ask the Council to pay out money from your faction balance',
+    options: [{ type: 3, name: 'amount', description: 'e.g. 50m, 1.5b, 250000 or all', required: true }],
+  },
 ];
-const COMMANDS_VERSION = 'v1';
+const COMMANDS_VERSION = 'v2';
 
 async function registerCommands(env) {
   await discord(env, 'PUT', `/applications/${env.DISCORD_APP_ID}/guilds/${env.GUILD_ID}/commands`, COMMAND_DEFS);
@@ -291,8 +296,104 @@ async function ensureCommands(env) {
   if ((await env.STATE.get('commands')) !== COMMANDS_VERSION) await registerCommands(env);
 }
 
-const COMMANDS = { balance: cmdBalance, verify: cmdVerify, oc: cmdOc, inactive: cmdInactive };
-const EPHEMERAL = new Set(['balance', 'verify', 'inactive']);
+// ---------- Withdrawal requests ----------
+// Torn's API is read-only, so the bot never moves money. It checks the balance, posts the request
+// for the Council, and the Council pays it in Torn by hand and clicks a button.
+
+function parseAmount(raw, max) {
+  const t = String(raw).trim().toLowerCase().replace(/[$,\s]/g, '');
+  if (t === 'all') return max;
+  const m = t.match(/^(\d+(?:\.\d+)?)([kmb])?$/);
+  if (!m) return NaN;
+  const mult = { k: 1e3, m: 1e6, b: 1e9 }[m[2]] || 1;
+  return Math.round(Number(m[1]) * mult);
+}
+
+const GIVE_URL = 'https://www.torn.com/factions.php?step=your#/tab=controls&option=give-to-user';
+
+function withdrawCard(req, extra = '') {
+  return [
+    `💸 **Withdrawal request #${req.id}**`,
+    `Member: **${req.name}** [${req.tornId}] (<@${req.discordId}>)`,
+    `Amount: **${money(req.amount)}**`,
+    `Balance at request: ${money(req.balance)}`,
+    extra,
+  ].filter(Boolean).join('\n');
+}
+
+function withdrawButtons(id) {
+  return [{ type: 1, components: [
+    { type: 2, style: 3, label: 'Paid', emoji: { name: '✅' }, custom_id: `wd:paid:${id}` },
+    { type: 2, style: 4, label: 'Deny', emoji: { name: '❌' }, custom_id: `wd:deny:${id}` },
+    { type: 2, style: 5, label: 'Open faction controls', url: GIVE_URL },
+  ] }];
+}
+
+async function cmdWithdraw(env, interaction) {
+  const did = discordUserId(interaction);
+  const tornId = await env.LINKS.get(`d:${did}`);
+  if (!tornId) return 'Your Discord isn\'t linked yet. Run `/verify` first.';
+  if (await env.STATE.get(`wdopen:${did}`)) return 'You already have a pending withdrawal request. Wait for the Council to handle it.';
+
+  const bal = await getBalance(env);
+  const me = bal.members.find((m) => String(m.id) === String(tornId));
+  if (!me) return 'You have no balance in MyM.';
+  const raw = (interaction.data.options || []).find((o) => o.name === 'amount')?.value;
+  const amount = parseAmount(raw, me.money);
+  if (!Number.isFinite(amount) || amount <= 0) return 'Write the amount like `50m`, `1.5b`, `250000` or `all`.';
+  if (amount > me.money) return `You only have ${money(me.money)} in the faction bank.`;
+
+  const id = String(Date.now()).slice(-6) + Math.floor(Math.random() * 10);
+  const req = { id, discordId: did, tornId: String(tornId), name: me.username, amount, balance: me.money, status: 'pending', at: nowSec() };
+  const channel = env.WITHDRAW_CHANNEL_ID || env.ALERT_CHANNEL_ID;
+  const ping = env.COUNCIL_ROLE_ID ? `<@&${env.COUNCIL_ROLE_ID}> ` : '';
+  const msg = await discord(env, 'POST', `/channels/${channel}/messages`, {
+    content: ping + withdrawCard(req),
+    components: withdrawButtons(id),
+    allowed_mentions: { roles: env.COUNCIL_ROLE_ID ? [env.COUNCIL_ROLE_ID] : [] },
+  });
+  req.messageId = msg?.id;
+  await env.STATE.put(`wd:${id}`, JSON.stringify(req), { expirationTtl: 30 * DAY });
+  await env.STATE.put(`wdopen:${did}`, id, { expirationTtl: 7 * DAY });
+  return `📨 Request sent: **${money(amount)}**. The Council will pay it in Torn and you'll get a DM when it's done.`;
+}
+
+async function dmUser(env, userId, text) {
+  try {
+    const ch = await discord(env, 'POST', '/users/@me/channels', { recipient_id: userId });
+    await discord(env, 'POST', `/channels/${ch.id}/messages`, { content: text });
+  } catch { /* DMs closed */ }
+}
+
+// Button click on a withdrawal card. Must answer within 3 s, so the DM goes in the background.
+async function handleWithdrawButton(env, interaction, ctx) {
+  const [, action, id] = interaction.data.custom_id.split(':');
+  if (!isCouncil(env, interaction)) {
+    return json({ type: 4, data: { content: 'Only the Council can handle withdrawals.', flags: 64 } });
+  }
+  const raw = await env.STATE.get(`wd:${id}`);
+  if (!raw) return json({ type: 7, data: { content: '💸 This request has expired or was not found.', components: [] } });
+  const req = JSON.parse(raw);
+  if (req.status !== 'pending') {
+    return json({ type: 4, data: { content: `Already ${req.status} by ${req.by}.`, flags: 64 } });
+  }
+  const by = interaction.member?.nick || interaction.member?.user?.global_name || interaction.member?.user?.username || 'Council';
+  req.status = action === 'paid' ? 'paid' : 'denied';
+  req.by = by;
+  req.handledAt = nowSec();
+  await env.STATE.put(`wd:${id}`, JSON.stringify(req), { expirationTtl: 30 * DAY });
+  await env.STATE.delete(`wdopen:${req.discordId}`);
+
+  const line = req.status === 'paid' ? `✅ **Paid** by ${by}` : `❌ **Denied** by ${by}`;
+  const dm = req.status === 'paid'
+    ? `✅ Your MyM withdrawal of **${money(req.amount)}** has been paid. Check your Torn wallet!`
+    : `❌ Your MyM withdrawal of **${money(req.amount)}** was denied. Ask the Council if you have questions.`;
+  ctx.waitUntil(dmUser(env, req.discordId, dm));
+  return json({ type: 7, data: { content: withdrawCard(req, line), components: [], allowed_mentions: { parse: [] } } });
+}
+
+const COMMANDS = { balance: cmdBalance, verify: cmdVerify, oc: cmdOc, inactive: cmdInactive, withdraw: cmdWithdraw };
+const EPHEMERAL = new Set(['balance', 'verify', 'inactive', 'withdraw']);
 
 async function runCommand(env, interaction) {
   const name = interaction.data.name;
@@ -367,6 +468,9 @@ export default {
       ctx.waitUntil(runCommand(env, interaction));
       return json({ type: 5, data: { flags: interaction._ephemeral ? 64 : 0 } }); // "thinking..."
     }
+    if (interaction.type === 3 && String(interaction.data?.custom_id || '').startsWith('wd:')) {
+      return handleWithdrawButton(env, interaction, ctx);
+    }
     return json({ type: 4, data: { content: 'Unknown command.', flags: 64 } });
   },
 
@@ -378,4 +482,4 @@ export default {
 };
 
 // Exported for tests
-export const _test = { COMMAND_DEFS, ocIssues, ocSummary, inactiveReport, notInOcReport, chunks, ocAlerts, dailyReport };
+export const _test = { parseAmount, COMMAND_DEFS, ocIssues, ocSummary, inactiveReport, notInOcReport, chunks, ocAlerts, dailyReport };
