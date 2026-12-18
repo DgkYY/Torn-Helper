@@ -12,8 +12,10 @@ INACTIVE_DAYS = "3"
 MIN_CPR = "70"
 DAILY_CRON = "7 17 * * *"
 SET_NICKNAMES = "true"
+# Public key is not secret (Developer Portal > General Information)
+DISCORD_PUBLIC_KEY = "38abab5c3dd3af18d86ecd80c48d6a4d8b183596f4e96a33270620ed01e34732"
 # Fill these in (Discord: Settings > Advanced > Developer Mode, then right-click > Copy ID)
-DISCORD_APP_ID = ""
+DISCORD_APP_ID = "1583547989937365044"
 GUILD_ID = ""
 ALERT_CHANNEL_ID = ""
 COUNCIL_ROLE_ID = ""
@@ -21,7 +23,6 @@ MEMBER_ROLE_ID = ""
 
 # Secrets (never put these in this file). Set them with:
 #   npx wrangler secret put DISCORD_TOKEN
-#   npx wrangler secret put DISCORD_PUBLIC_KEY
 #   npx wrangler secret put TORN_API_KEY
 
 # Create the two KV namespaces with:

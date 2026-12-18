@@ -36,7 +36,7 @@ Discord bot for **Meet Your Makers [MyM]**, running on Cloudflare Workers (free 
 Create a key at Torn → Settings → API Keys with **Limited Access**, named `MyM Bot`. The key owner must have **faction API access** (the leader does).
 
 ### 3. IDs
-Discord → Settings → Advanced → **Developer Mode** on. Then right-click and **Copy ID** for: the server, the alert channel (e.g. `#council`), the Council role and the MyM member role. Put them in `wrangler.toml` together with the Application ID.
+Discord → Settings → Advanced → **Developer Mode** on. Then right-click and **Copy ID** for: the server, the alert channel (e.g. `#council`), the Council role and the MyM member role. Put them in `wrangler.toml` (the Application ID and Public Key are already filled in).
 
 ### 4. Deploy to Cloudflare
 ```bash
@@ -46,7 +46,6 @@ npx wrangler login
 npx wrangler kv namespace create LINKS     # paste the id into wrangler.toml
 npx wrangler kv namespace create STATE     # paste the id into wrangler.toml
 npx wrangler secret put DISCORD_TOKEN
-npx wrangler secret put DISCORD_PUBLIC_KEY
 npx wrangler secret put TORN_API_KEY
 npx wrangler deploy
 ```
