@@ -269,6 +269,28 @@ async function cmdInactive(env, interaction) {
   return inactiveReport(env, members) + '\n\n' + notInOcReport(members);
 }
 
+// Slash command definitions. The bot registers these itself (see registerCommands).
+const COMMAND_DEFS = [
+  { name: 'verify', description: 'Link your Discord to your Torn account and get the MyM role' },
+  {
+    name: 'balance',
+    description: 'Show your faction bank balance (Council: anyone, or "all")',
+    options: [{ type: 3, name: 'member', description: 'Torn name or ID, or "all" (Council only)', required: false }],
+  },
+  { name: 'oc', description: 'Show open Organized Crimes and any problems' },
+  { name: 'inactive', description: 'Council: inactive members and members not in an OC' },
+];
+const COMMANDS_VERSION = 'v1';
+
+async function registerCommands(env) {
+  await discord(env, 'PUT', `/applications/${env.DISCORD_APP_ID}/guilds/${env.GUILD_ID}/commands`, COMMAND_DEFS);
+  await env.STATE.put('commands', COMMANDS_VERSION);
+}
+
+async function ensureCommands(env) {
+  if ((await env.STATE.get('commands')) !== COMMANDS_VERSION) await registerCommands(env);
+}
+
 const COMMANDS = { balance: cmdBalance, verify: cmdVerify, oc: cmdOc, inactive: cmdInactive };
 const EPHEMERAL = new Set(['balance', 'verify', 'inactive']);
 
@@ -325,7 +347,13 @@ async function dailyReport(env) {
 
 export default {
   async fetch(request, env, ctx) {
-    if (request.method === 'GET') return new Response('MyM Bot is running 🔥');
+    if (request.method === 'GET') {
+      if (new URL(request.url).pathname === '/setup') {
+        try { await registerCommands(env); return new Response('Slash commands registered ✅ Go try /verify in Discord.'); }
+        catch (e) { return new Response('Setup failed: ' + e.message, { status: 500 }); }
+      }
+      return new Response('MyM Bot is running 🔥');
+    }
     if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
 
     const { ok, body } = await verifyDiscordRequest(request, env);
@@ -343,10 +371,11 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
+    ctx.waitUntil(ensureCommands(env).catch((e) => console.error('commands', e)));
     if (event.cron === env.DAILY_CRON) ctx.waitUntil(dailyReport(env));
     else ctx.waitUntil(ocAlerts(env));
   },
 };
 
 // Exported for tests
-export const _test = { ocIssues, ocSummary, inactiveReport, notInOcReport, chunks, ocAlerts, dailyReport };
+export const _test = { COMMAND_DEFS, ocIssues, ocSummary, inactiveReport, notInOcReport, chunks, ocAlerts, dailyReport };

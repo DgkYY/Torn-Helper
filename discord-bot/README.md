@@ -36,7 +36,7 @@ Discord bot for **Meet Your Makers [MyM]**, running on Cloudflare Workers (free 
 Create a key at Torn → Settings → API Keys with **Limited Access**, named `MyM Bot`. The key owner must have **faction API access** (the leader does).
 
 ### 3. IDs
-Discord → Settings → Advanced → **Developer Mode** on. Then right-click and **Copy ID** for: the server, the alert channel (e.g. `#council`), the Council role and the MyM member role. Put them in `wrangler.toml` (the Application ID and Public Key are already filled in).
+Discord → Settings → Advanced → **Developer Mode** on. Then right-click and **Copy ID** for: the server, the alert channel (e.g. `#council`), the Council role and the MyM member role. All IDs for MyM are already filled in `wrangler.toml`.
 
 ### 4. Deploy to Cloudflare
 ```bash
@@ -53,10 +53,7 @@ npx wrangler deploy
 
 ### 5. Connect Discord to the worker
 1. Developer Portal → **General Information** → **Interactions Endpoint URL** → paste the worker URL → Save.
-2. Register the slash commands:
-```bash
-DISCORD_TOKEN=xxx DISCORD_APP_ID=xxx GUILD_ID=xxx node register-commands.mjs
-```
+2. Open `https://mym-bot.<you>.workers.dev/setup` once in your browser. It registers the slash commands (the bot also does this by itself within 30 minutes).
 
 Done. Try `/verify` in your server.
 

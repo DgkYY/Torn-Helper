@@ -178,3 +178,21 @@ async function interact(name, opts, { user = '999', roles = [] } = {}) {
   console.log('✓ chunking');
 }
 console.log('\nAll tests passed');
+
+// 11. /setup registers commands; cron registers once
+{
+  discordCalls.length = 0;
+  const r = await worker.fetch(new Request('https://bot.example/setup'), env, ctx());
+  assert.equal(r.status, 200);
+  const put = discordCalls.find((d) => d.method === 'PUT' && d.path === '/api/v10/applications/APP/guilds/G/commands');
+  assert.ok(put && put.body.length === 4);
+  discordCalls.length = 0;
+  await env.STATE.put('commands', 'old');
+  let c = ctx(); await worker.scheduled({ cron: '*/30 * * * *' }, env, c); await c.done();
+  assert.equal(discordCalls.filter((d) => d.path.endsWith('/commands')).length, 1);
+  discordCalls.length = 0;
+  c = ctx(); await worker.scheduled({ cron: '*/30 * * * *' }, env, c); await c.done();
+  assert.equal(discordCalls.filter((d) => d.path.endsWith('/commands')).length, 0);
+  console.log('✓ command self-registration');
+}
+console.log('All tests passed (incl. setup)');

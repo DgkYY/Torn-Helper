@@ -16,10 +16,10 @@ SET_NICKNAMES = "true"
 DISCORD_PUBLIC_KEY = "38abab5c3dd3af18d86ecd80c48d6a4d8b183596f4e96a33270620ed01e34732"
 # Fill these in (Discord: Settings > Advanced > Developer Mode, then right-click > Copy ID)
 DISCORD_APP_ID = "1583547989937365044"
-GUILD_ID = ""
-ALERT_CHANNEL_ID = ""
-COUNCIL_ROLE_ID = ""
-MEMBER_ROLE_ID = ""
+GUILD_ID = "1583269228218155011"
+ALERT_CHANNEL_ID = "1583276018825961502"
+COUNCIL_ROLE_ID = "1583276352818388992"
+MEMBER_ROLE_ID = "1583276558313980054"
 
 # Secrets (never put these in this file). Set them with:
 #   npx wrangler secret put DISCORD_TOKEN
