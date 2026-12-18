@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.32
+// @version      1.7.33
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -23,6 +23,8 @@
 // @connect      yata.yt
 // @connect      tornprobability.com
 // @connect      torn-helper-server.th-helper.workers.dev
+// @connect      discord.com
+// @connect      discordapp.com
 // ==/UserScript==
 
 /* Torn PDA / eksik GM_ yedekleri: Tampermonkey zaten tanimliyorsa dokunmaz */
@@ -2220,6 +2222,7 @@
     applyWarCfg();
     loadFac();
     bindFac();
+    dcInit();
     bindFac2();
     bindTrv();
     bindBackup();
@@ -2480,6 +2483,115 @@
       if (facArm !== '*') { facArm = '*'; $('f-clear').textContent = 'Emin misin? Temizle'; setTimeout(function () { if (facArm === '*') { facArm = null; $('f-clear').textContent = 'Listeyi temizle'; } }, 3500); return; }
       facArm = null; fac.rows = {}; fac.paid = {}; $('f-clear').textContent = 'Listeyi temizle'; saveFac(); renderFac();
     });
+  }
+
+
+  /* ---------- Discord webhook: send war payout / OC summary to a channel ---------- */
+  var DC_LS = 'dc-hooks';
+  function dcHooks() { var o = gmGet(DC_LS, null); return o && typeof o === 'object' ? o : {}; }
+  function dcValid(u) { return /^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(String(u || '').trim()); }
+  function dcPost(url, content) {
+    return new Promise(function (res, rej) {
+      try {
+        GM_xmlhttpRequest({
+          method: 'POST', url: url, timeout: 15000, headers: { 'Content-Type': 'application/json' },
+          data: JSON.stringify({ content: content, allowed_mentions: { parse: [] } }),
+          onload: function (r) { if (r.status >= 200 && r.status < 300) res(true); else rej(new Error('HTTP ' + r.status)); },
+          onerror: function () { rej(new Error('network')); }, ontimeout: function () { rej(new Error('timeout')); }
+        });
+      } catch (e) { rej(e); }
+    });
+  }
+  /* Discord allows 2000 characters per message: split the table into code-block chunks */
+  function dcChunks(head, lines, foot) {
+    var out = [], cur = [], len = 0, LIM = 1850;
+    lines.forEach(function (ln) {
+      if (len + ln.length + 1 > LIM && cur.length) { out.push(cur); cur = []; len = 0; }
+      cur.push(ln); len += ln.length + 1;
+    });
+    if (cur.length || !out.length) out.push(cur);
+    return out.map(function (c, i) {
+      return (i === 0 ? head + '\n' : '') + '```\n' + c.join('\n') + '\n```' + (i === out.length - 1 && foot ? '\n' + foot : '');
+    });
+  }
+  function dcPad(s, n) { s = String(s); return s.length >= n ? s.slice(0, n) : s + new Array(n - s.length + 1).join(' '); }
+  function dcPadL(s, n) { s = String(s); return s.length >= n ? s : new Array(n - s.length + 1).join(' ') + s; }
+  function dcWarMsg() {
+    var keys = Object.keys(fac.rows);
+    keys.sort(function (a, b) { return (fac.rows[b].hits || 0) - (fac.rows[a].hits || 0); });
+    if (!keys.length) return null;
+    var hits = 0, total = 0;
+    var lines = [dcPad('Member', 18) + dcPadL('Hits', 6) + dcPadL('Payout', 16) + '  Status'];
+    keys.forEach(function (k) {
+      var r = fac.rows[k], a = facAmt(r);
+      if (!r.skip) hits += Number(r.hits) || 0; total += a;
+      lines.push(dcPad(r.name || ('#' + r.id), 18) + dcPadL(r.hits || 0, 6) + dcPadL(money(a), 16) + '  ' + (r.skip ? 'excluded' : fac.paid[k] ? 'paid' : 'pending'));
+    });
+    var head = '**War payout**' + (fac.war ? ' · War #' + fac.war : '') + '\nRate per hit: **' + money(fac.rate || 0) + '**' + (fac.min ? ' · Min. hits: ' + fac.min : '');
+    var foot = 'Total hits: **' + hits + '** · Total payout: **' + money(total) + '**';
+    return dcChunks(head, lines, foot);
+  }
+  function dcOcMsg() {
+    if (!oc.at || !oc.crimes.length) return null;
+    var lines = [];
+    oc.crimes.forEach(function (c) {
+      var sl = c.slots || [], filled = sl.filter(function (x) { return slotUid(x); }).length;
+      lines.push(dcPad(c.name || 'Crime', 26) + ' ' + filled + '/' + sl.length + (c.ready_at ? ' · ready ' + new Date(c.ready_at * 1000).toISOString().slice(5, 16).replace('T', ' ') + ' TCT' : ''));
+      sl.forEach(function (x) {
+        var u = slotUid(x), pos = x.position_info && x.position_info.label || (typeof x.position === 'string' ? x.position : '') || 'Slot';
+        lines.push('   ' + dcPad(pos, 16) + (u ? memName(u) : 'EMPTY'));
+      });
+    });
+    var idle = fm.list.length ? fm.list.filter(function (m) {
+      return !oc.crimes.some(function (c) { return (c.slots || []).some(function (sl) { return slotUid(sl) === m.id; }); });
+    }) : [];
+    var foot = idle.length ? 'Not in any OC (' + idle.length + '): ' + idle.map(function (m) { return m.name || ('#' + m.id); }).join(', ') : '';
+    if (foot.length > 1800) foot = foot.slice(0, 1797) + '...';
+    return dcChunks('**Organized crimes** · ' + oc.crimes.length + ' crimes', lines, foot);
+  }
+  async function dcSend(kind, msgId) {
+    var url = dcHooks()[kind];
+    if (!dcValid(url)) { say(msgId, TT('Önce bu kanal için webhook linkini kaydet.', 'Save the webhook link for this channel first.'), true); return; }
+    var parts = kind === 'war' ? dcWarMsg() : dcOcMsg();
+    if (!parts) { say(msgId, kind === 'war' ? TT('Gönderilecek payout listesi yok.', 'There is no payout list to send.') : TT('Önce OC\'leri çek.', 'Load the OCs first.'), true); return; }
+    say(msgId, TT('Discord\'a gönderiliyor…', 'Sending to Discord…'), false);
+    try {
+      for (var i = 0; i < parts.length; i++) { await dcPost(url, parts[i]); if (i < parts.length - 1) await new Promise(function (r) { setTimeout(r, 700); }); }
+      say(msgId, TT('Discord\'a gönderildi (' + parts.length + ' mesaj).', 'Sent to Discord (' + parts.length + ' message' + (parts.length > 1 ? 's' : '') + ').'), false);
+    } catch (e) { say(msgId, TT('Gönderilemedi: ', 'Could not send: ') + (e.message || e), true); }
+  }
+  function dcBox(kind) {
+    var url = dcHooks()[kind] || '', id = 'dc-' + kind;
+    return '<details class="dcbox"' + (url ? '' : ' open') + '><summary>Discord</summary>' +
+      '<p class="hint" style="margin-top:4px">' + TT('Discord kanalında: Kanalı düzenle → Entegrasyonlar → Webhook oluştur → Webhook URL\'sini kopyala, buraya yapıştır. Bu link gizli kalmalı: linki bilen herkes o kanala mesaj atabilir.',
+        'In Discord: Edit channel → Integrations → Create webhook → Copy webhook URL, paste it here. Keep this link private: anyone who has it can post to that channel.') + '</p>' +
+      '<div class="row-form"><label class="field" style="flex:1 1 260px"><span>' + TT('Webhook linki', 'Webhook link') + '</span><input id="' + id + '-url" class="mono" type="password" autocomplete="off" placeholder="https://discord.com/api/webhooks/..." value="' + esc(url) + '"></label>' +
+      '<button type="button" class="btn" id="' + id + '-save">' + TT('Kaydet', 'Save') + '</button>' +
+      '<button type="button" class="btn primary" id="' + id + '-send">' + TT('Discord\'a gönder', 'Send to Discord') + '</button></div>' +
+      '<p id="' + id + '-msg" class="msg" role="status"></p></details>';
+  }
+  function dcRender() {
+    [['war', '#view-fac .fpane[data-pane="war"]'], ['oc', '#view-fac .fpane[data-pane="oc"]']].forEach(function (p) {
+      var pane = root.querySelector(p[1]); if (!pane) return;
+      var host = pane.querySelector('.dc-host');
+      if (!host) { host = document.createElement('div'); host.className = 'dc-host'; pane.appendChild(host); }
+      var wasOpen = host.firstChild && host.firstChild.open;
+      host.innerHTML = dcBox(p[0]);
+      if (wasOpen) host.firstChild.open = true;
+      var id = 'dc-' + p[0];
+      $(id + '-save').addEventListener('click', function () {
+        var v = ($(id + '-url').value || '').trim(), o = dcHooks();
+        if (v && !dcValid(v)) { say(id + '-msg', TT('Bu bir Discord webhook linki değil.', 'This is not a Discord webhook link.'), true); return; }
+        if (v) o[p[0]] = v; else delete o[p[0]];
+        gmSet(DC_LS, o);
+        say(id + '-msg', v ? TT('Kaydedildi.', 'Saved.') : TT('Silindi.', 'Removed.'), false);
+      });
+      $(id + '-send').addEventListener('click', function () { dcSend(p[0], id + '-msg'); });
+    });
+  }
+  function dcInit() {
+    dcRender();
+    document.addEventListener('th-lang', function () { try { dcRender(); } catch (e) {} });
   }
 
   /* ---------- Faction yönetimi: sekmeler ---------- */
@@ -3099,7 +3211,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.32', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.33', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -7263,7 +7375,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.32';
+  var TH_VER = '1.7.33';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
@@ -7364,6 +7476,7 @@
     ['1.6.77', 'n', ['Merit takibi: Go to hospital N times ödülü için hastaneye düşme sayısı okunuyor.'], ['Merit tracker: the hospital visits count is now read for the Go to hospital N times award.']],
     ['1.6.78', 'o', ['Ayarlara teçhizat kayıtları eklendi: bu cihazdaki rakip teçhizat kayıtlarını JSON olarak kopyalayabilir veya temizleyebilirsin (ileride ortak veri için hazırlık).'], ['Settings now has loadout records: copy the opponent loadouts saved on this device as JSON or clear them (preparation for shared data later).']],
     ['1.6.79', 'n', ['Teçhizat kaydına saldırı sonucu, kazanılan respect ve (API ile) rakip seviyesi eklendi. Merit takibinde Win N attacks ödülü için eşleştirme kuralı düzeltildi. Saldırı sayfasındaki zincir sayısı da kaydediliyor.'], ['Loadout records now also keep the attack result, respect gained and (via API) the opponent level. Fixed the matching rule for the Win N attacks merit. The chain count shown on the attack page is saved too.']],
+    ['1.7.33', 'o', ['Yeni: Faction yönetiminde War payout ve OC takibi sekmelerine Discord kutusu. Kanalın webhook linkini kaydet, "Discord\'a gönder" ile payout listesini ya da OC özetini kanala at.'], ['New: Discord box in the War payout and OC tracking tabs of Faction management. Save a channel webhook link, then "Send to Discord" posts the payout list or the OC summary to that channel.']],
     ['1.7.32', 'o', ['Yeni: Torn sayfalarinda oyuncu adinin uzerine fareyi getirince mini profil karti (foto, seviye, durum, son aktiflik; Saldir / Mesaj / Profil / Takas). Ayarlardan kapatilabilir. Telefonda (hover yok) calismaz.'], ['New: hovering a player name on Torn pages shows a mini profile card (photo, level, status, last action; Attack / Message / Profile / Trade). Can be turned off in Settings. Not shown on touch devices (no hover).']],
     ['1.7.31', 'o', ['Recruit: ekip kodu 10 karakterden kisaysa artik "kod yok" yerine "cok kisa (9/10)" uyarisi gosterilir.'], ['Recruit: a team code shorter than 10 characters now shows "too short (9/10)" instead of "no team code".']],
     ['1.7.30', 'o', ['War raporu: iki tarafin odullerini toplayan genel toplam satiri kaldirildi. Her tarafin odul toplami kendi satirinda, esya dokumu altinda kucuk yaziyla.'], ['War report: removed the combined total of both sides. Each side shows its own reward total on its own line, with the item breakdown in small text below.']],
