@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.40
+// @version      1.7.41
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3211,7 +3211,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.40', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.41', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -6558,7 +6558,7 @@
     return T(dd + ' gün önce', dd + ' d ago');
   }
   async function rcrProf(id) {
-    var j = await prApi('user/' + id + '/profile', 70), er = j && j.error;
+    var j = await prApi('user/' + id + '/profile', 92), er = j && j.error;
     if (er) {
       var c = Number(er.code);
       if (c === 6 || c === 7) return null;
@@ -7403,7 +7403,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.40';
+  var TH_VER = '1.7.41';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
@@ -7504,6 +7504,7 @@
     ['1.6.77', 'n', ['Merit takibi: Go to hospital N times ödülü için hastaneye düşme sayısı okunuyor.'], ['Merit tracker: the hospital visits count is now read for the Go to hospital N times award.']],
     ['1.6.78', 'o', ['Ayarlara teçhizat kayıtları eklendi: bu cihazdaki rakip teçhizat kayıtlarını JSON olarak kopyalayabilir veya temizleyebilirsin (ileride ortak veri için hazırlık).'], ['Settings now has loadout records: copy the opponent loadouts saved on this device as JSON or clear them (preparation for shared data later).']],
     ['1.6.79', 'n', ['Teçhizat kaydına saldırı sonucu, kazanılan respect ve (API ile) rakip seviyesi eklendi. Merit takibinde Win N attacks ödülü için eşleştirme kuralı düzeltildi. Saldırı sayfasındaki zincir sayısı da kaydediliyor.'], ['Loadout records now also keep the attack result, respect gained and (via API) the opponent level. Fixed the matching rule for the Win N attacks merit. The chain count shown on the attack page is saved too.']],
+    ['1.7.41', 'o', ['Recruit: tarama sirasinda istek payinin neredeyse tamami (92/100) taramaya gider, diger ozellikler tarama bitene kadar bekler. 1000 ID yaklasik 11 dakika.'], ['Recruit: while scanning, almost the whole request budget (92/100 per minute) goes to the scan and other features wait until it finishes. 1000 IDs take about 11 minutes.']],
     ['1.7.40', 'o', ['Recruit: tek taramada en cok 1000 ID (Bulunca dur = 0 ise hepsini tarar). Tarama dakikada ~70 istege cikti (Torn siniri 100); diger ozellikler icin pay birakildi.'], ['Recruit: one scan now covers up to 1000 IDs (set Stop after found to 0 to scan them all). Scan pace raised to about 70 requests/min (Torn limit is 100), leaving room for the other features.']],
     ['1.7.39', 'o', ['Recruit: Tara artik tek basista kendiliginden devam eder, "Bulunca dur" kadar aday (varsayilan 5) bulunca ya da en cok 400 ID taranince durur. Tarama hizi yaklasik %50 artti.'], ['Recruit: Scan now keeps going on its own after one press and stops after "Stop after found" candidates (default 5) or 400 IDs. Scan speed is about 50% higher.']],
     ['1.7.38', 'o', ['Recruit: Hesap yasi en cok (gun) kutusu (varsayilan 7). Rastgele modda sadece son 7 gunde acilan hesaplar denenir, boylece bulma cok kolaylasir.'], ['Recruit: new Account age up to (days) box (default 7). In random mode only accounts created in the last 7 days are tried, which makes finding players much easier.']],
