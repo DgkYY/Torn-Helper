@@ -1,0 +1,1 @@
+{"type":"module","name":"mym-bot","private":true,"scripts":{"test":"node test/run.mjs","deploy":"wrangler deploy"},"devDependencies":{"wrangler":"^4"}}

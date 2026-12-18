@@ -1,0 +1,37 @@
+name = "mym-bot"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# Every 30 minutes: OC alerts. Every day at 17:07 UTC: inactive / not-in-OC report.
+[triggers]
+crons = ["*/30 * * * *", "7 17 * * *"]
+
+[vars]
+FACTION_ID = "56879"
+INACTIVE_DAYS = "3"
+MIN_CPR = "70"
+DAILY_CRON = "7 17 * * *"
+SET_NICKNAMES = "true"
+# Fill these in (Discord: Settings > Advanced > Developer Mode, then right-click > Copy ID)
+DISCORD_APP_ID = ""
+GUILD_ID = ""
+ALERT_CHANNEL_ID = ""
+COUNCIL_ROLE_ID = ""
+MEMBER_ROLE_ID = ""
+
+# Secrets (never put these in this file). Set them with:
+#   npx wrangler secret put DISCORD_TOKEN
+#   npx wrangler secret put DISCORD_PUBLIC_KEY
+#   npx wrangler secret put TORN_API_KEY
+
+# Create the two KV namespaces with:
+#   npx wrangler kv namespace create LINKS
+#   npx wrangler kv namespace create STATE
+# and paste the ids they print below.
+[[kv_namespaces]]
+binding = "LINKS"
+id = "PASTE_LINKS_KV_ID_HERE"
+
+[[kv_namespaces]]
+binding = "STATE"
+id = "PASTE_STATE_KV_ID_HERE"
