@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.35
+// @version      1.7.36
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3211,7 +3211,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.35', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.36', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -6584,6 +6584,7 @@
     if (!p.name || /^(Fallen|Federal)$/i.test(p.st)) return false;
     if (p.fac > 0) return false;
     if (p.lvl > o.maxLvl) return false;
+    if (p.lvl < (o.minLvl || 0)) return false;
     if (!p.la || Date.now() / 1000 - p.la > o.days * 86400) return false;
     if (o.sent[p.id]) return false;
     for (var i = 0; i < o.list.length; i++) if (o.list[i].id === p.id) return false;
@@ -6657,7 +6658,7 @@
       + '<div style="margin-bottom:8px;color:#fbbf24;font-size:15px;display:flex;align-items:center;justify-content:space-between;gap:8px;"><span>' + T('Oyuncu bul (yeni, factionsız, aktif)', 'Recruit (new, factionless, active)') + '</span><button type="button" data-act="close" title="' + T('Kapat', 'Close') + '" aria-label="' + T('Kapat', 'Close') + '">×</button></div>'
       + '<div style="display:flex;gap:6px;margin-bottom:6px;"><button type="button" data-act="scan" style="cursor:pointer;">' + T('Tara', 'Scan') + ' 25</button><button type="button" data-act="stop" style="cursor:pointer;">' + T('Durdur', 'Stop') + '</button><button type="button" data-act="reset" style="cursor:pointer;" title="' + T('Aramayı en yeni ID\'den yeniden başlat', 'Restart the search from the newest ID') + '">' + T('Baştan', 'Restart') + '</button><button type="button" data-act="clear" style="cursor:pointer;" title="' + T('Listedeki tüm adayları temizle', 'Clear all candidates from the list') + '">' + T('Listeyi temizle', 'Clear list') + '</button></div>'
       + '<div class="th-rcr-st" style="font-weight:400;color:#d1d5db;margin-bottom:8px;font-size:13px;"></div>'
-      + '<div style="display:flex;flex-wrap:wrap;gap:4px 10px;margin-bottom:8px;font-weight:400;font-size:13px;"><label>' + T('En çok seviye', 'Max level') + ' <input class="th-rcr-lv" type="number" min="1" max="100" value="' + rcrEsc(o.maxLvl) + '" ' + inp + '></label>'
+      + '<div style="display:flex;flex-wrap:wrap;gap:4px 10px;margin-bottom:8px;font-weight:400;font-size:13px;"><label>' + T('En az seviye', 'Min level') + ' <input class="th-rcr-mn" type="number" min="0" max="100" value="' + rcrEsc(o.minLvl || 0) + '" ' + inp + '></label><label>' + T('En çok seviye', 'Max level') + ' <input class="th-rcr-lv" type="number" min="1" max="100" value="' + rcrEsc(o.maxLvl) + '" ' + inp + '></label>'
       + '<label>' + T('Son aktiflik (gün)', 'Active within (days)') + ' <input class="th-rcr-dy" type="number" min="1" max="30" value="' + rcrEsc(o.days) + '" ' + inp + '></label>'
       + '<label>' + T('Başlangıç ID (isteğe bağlı)', 'Start ID (optional)') + ' <input class="th-rcr-sid" type="number" min="1" ' + inp.replace('60px', '90px') + '></label></div>'
       + '<div style="font-weight:400;font-size:13px;margin-bottom:2px;">' + T('Ekip kodu (yöneticilerle ortak, en az 10 karakter)', 'Team code (shared with your officers, at least 10 characters)') + '</div>'
@@ -6689,6 +6690,7 @@
       var z = rcrLoad(), c = e.target.className || '';
       if (c.indexOf('th-rcr-tp') >= 0) z.tpl = e.target.value;
       else if (c.indexOf('th-rcr-tm') >= 0) { z.team = String(e.target.value || '').trim().slice(0, 64); z.pull = 0; clearTimeout(rcrTmT); rcrTmT = setTimeout(function () { rcrSave(z); if (rcrTeamOk(z)) { var zz = rcrLoad(); zz.pend = Object.keys(zz.sent); rcrSave(zz); rcrSync(true); } else rcrSyncStatus(rcrNoTeamMsg(z.team), false); }, 700); return; }
+      else if (c.indexOf('th-rcr-mn') >= 0) z.minLvl = Math.max(0, Math.min(100, Number(e.target.value) || 0));
       else if (c.indexOf('th-rcr-lv') >= 0) z.maxLvl = Math.max(1, Math.min(100, Number(e.target.value) || 30));
       else if (c.indexOf('th-rcr-dy') >= 0) z.days = Math.max(1, Math.min(30, Number(e.target.value) || 2));
       else return;
@@ -7379,7 +7381,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.35';
+  var TH_VER = '1.7.36';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
@@ -7480,6 +7482,7 @@
     ['1.6.77', 'n', ['Merit takibi: Go to hospital N times ödülü için hastaneye düşme sayısı okunuyor.'], ['Merit tracker: the hospital visits count is now read for the Go to hospital N times award.']],
     ['1.6.78', 'o', ['Ayarlara teçhizat kayıtları eklendi: bu cihazdaki rakip teçhizat kayıtlarını JSON olarak kopyalayabilir veya temizleyebilirsin (ileride ortak veri için hazırlık).'], ['Settings now has loadout records: copy the opponent loadouts saved on this device as JSON or clear them (preparation for shared data later).']],
     ['1.6.79', 'n', ['Teçhizat kaydına saldırı sonucu, kazanılan respect ve (API ile) rakip seviyesi eklendi. Merit takibinde Win N attacks ödülü için eşleştirme kuralı düzeltildi. Saldırı sayfasındaki zincir sayısı da kaydediliyor.'], ['Loadout records now also keep the attack result, respect gained and (via API) the opponent level. Fixed the matching rule for the Win N attacks merit. The chain count shown on the attack page is saved too.']],
+    ['1.7.36', 'o', ['Recruit: En az seviye kutusu eklendi; tarama bu seviyenin ustundekileri (dahil) bulur. 0 = sinir yok.'], ['Recruit: new Min level box; the scan only finds players at or above that level. 0 = no limit.']],
     ['1.7.35', 'o', ['Recruit: Mesaj dugmesi artik mesaj yazma sayfasi yerine oyuncunun profilini acar (metin yine kopyalanir).'], ['Recruit: the Message button now opens the player profile instead of the compose page (text is still copied).']],
     ['1.7.34', 'o', ['Recruit: Listeyi temizle dugmesi (iki kez basinca temizler). Mesaj / x ile isaretlenen kisi artik her durumda aninda listeden silinir ve tekrar bulunmaz.'], ['Recruit: new Clear list button (press twice to confirm). A player marked with Message / x is now always removed from the list instantly and never found again.']],
     ['1.7.33', 'o', ['Yeni: Faction yönetiminde War payout ve OC takibi sekmelerine Discord kutusu. Kanalın webhook linkini kaydet, "Discord\'a gönder" ile payout listesini ya da OC özetini kanala at.'], ['New: Discord box in the War payout and OC tracking tabs of Faction management. Save a channel webhook link, then "Send to Discord" posts the payout list or the OC summary to that channel.']],
