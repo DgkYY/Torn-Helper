@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.34
+// @version      1.7.35
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3211,7 +3211,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.34', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.35', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -6643,9 +6643,9 @@
     var tpl = typeof o.tpl === 'string' ? o.tpl : T(RCR_TPL_TR, RCR_TPL_EN), txt = tpl.replace(/\{name\}/g, p.name);
     rcrMark(id);
     try { GM_setClipboard(txt); } catch (e) {}
-    toast(T('Mesaj kopyalandı', 'Message copied'), T('Mesaj sayfasında Ctrl+V ile yapıştır, konuyu yaz ve Gönder\'e bas.', 'On the message page paste with Ctrl+V, type a subject and press Send.'), 7000);
-    var w = null; try { w = window.open('/messages.php#/p=compose&XID=' + id, '_blank'); } catch (e2) {}
-    if (!w) location.href = '/messages.php#/p=compose&XID=' + id;
+    toast(T('Mesaj kopyalandı', 'Message copied'), T('Profilde mesaj/sohbet düğmesine bas ve Ctrl+V ile yapıştır.', 'On the profile use the message/chat button and paste with Ctrl+V.'), 7000);
+    var w = null; try { w = window.open('/profiles.php?XID=' + id, '_blank'); } catch (e2) {}
+    if (!w) location.href = '/profiles.php?XID=' + id;
   }
   function rcrToggle(ev) {
     if (ev) ev.preventDefault();
@@ -7379,7 +7379,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.34';
+  var TH_VER = '1.7.35';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
@@ -7480,6 +7480,7 @@
     ['1.6.77', 'n', ['Merit takibi: Go to hospital N times ödülü için hastaneye düşme sayısı okunuyor.'], ['Merit tracker: the hospital visits count is now read for the Go to hospital N times award.']],
     ['1.6.78', 'o', ['Ayarlara teçhizat kayıtları eklendi: bu cihazdaki rakip teçhizat kayıtlarını JSON olarak kopyalayabilir veya temizleyebilirsin (ileride ortak veri için hazırlık).'], ['Settings now has loadout records: copy the opponent loadouts saved on this device as JSON or clear them (preparation for shared data later).']],
     ['1.6.79', 'n', ['Teçhizat kaydına saldırı sonucu, kazanılan respect ve (API ile) rakip seviyesi eklendi. Merit takibinde Win N attacks ödülü için eşleştirme kuralı düzeltildi. Saldırı sayfasındaki zincir sayısı da kaydediliyor.'], ['Loadout records now also keep the attack result, respect gained and (via API) the opponent level. Fixed the matching rule for the Win N attacks merit. The chain count shown on the attack page is saved too.']],
+    ['1.7.35', 'o', ['Recruit: Mesaj dugmesi artik mesaj yazma sayfasi yerine oyuncunun profilini acar (metin yine kopyalanir).'], ['Recruit: the Message button now opens the player profile instead of the compose page (text is still copied).']],
     ['1.7.34', 'o', ['Recruit: Listeyi temizle dugmesi (iki kez basinca temizler). Mesaj / x ile isaretlenen kisi artik her durumda aninda listeden silinir ve tekrar bulunmaz.'], ['Recruit: new Clear list button (press twice to confirm). A player marked with Message / x is now always removed from the list instantly and never found again.']],
     ['1.7.33', 'o', ['Yeni: Faction yönetiminde War payout ve OC takibi sekmelerine Discord kutusu. Kanalın webhook linkini kaydet, "Discord\'a gönder" ile payout listesini ya da OC özetini kanala at.'], ['New: Discord box in the War payout and OC tracking tabs of Faction management. Save a channel webhook link, then "Send to Discord" posts the payout list or the OC summary to that channel.']],
     ['1.7.32', 'o', ['Yeni: Torn sayfalarinda oyuncu adinin uzerine fareyi getirince mini profil karti (foto, seviye, durum, son aktiflik; Saldir / Mesaj / Profil / Takas). Ayarlardan kapatilabilir. Telefonda (hover yok) calismaz.'], ['New: hovering a player name on Torn pages shows a mini profile card (photo, level, status, last action; Attack / Message / Profile / Trade). Can be turned off in Settings. Not shown on touch devices (no hover).']],
