@@ -31,8 +31,8 @@ MEMBER_ROLE_ID = "1583276558313980054"
 # and paste the ids they print below.
 [[kv_namespaces]]
 binding = "LINKS"
-id = "PASTE_LINKS_KV_ID_HERE"
+id = "798d1f59bba3421a862273458fdddba5"
 
 [[kv_namespaces]]
 binding = "STATE"
-id = "PASTE_STATE_KV_ID_HERE"
+id = "d51379f05c7141769b319489b7982b39"
