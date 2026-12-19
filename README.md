@@ -24,7 +24,9 @@ A Tampermonkey userscript that adds a helper panel to [Torn City](https://www.to
 - **Ranked War mode**
   - Fetches the enemy faction's members, tracks hospital time live, sorts by FF and gives you the next target.
 - **Faction management**
-  - War payout: per-hit fee or pool split, paid marks, one-click copy of amounts.
+  - War payout: per-hit fee or pool split, paid marks, one-click copy of amounts. The "War rewards" box shows the market value of the war-end rewards (cases and so on, priced like Quick Market: cheapest Item Market listing), keeps an editable faction share (default 30%) and spreads the rest by hit count into the per-hit fee. You can type the reward value by hand if the war report has none.
+  - OC tracking and payouts: every finished OC gets its own card with the reward (money plus items at market value), an editable faction share (default 20%) and the rest split equally between the members of that OC.
+  - Payments always go to the **faction balance**: the Send button only opens Faction → Controls → Give to User, where you add the amount to the member's balance yourself. The script never sends money. When the payment is detected in your Torn log (the key needs Log access) or you press Paid, a message is posted to the Discord webhook you set up (OC webhook for OCs, war webhook for wars).
   - Members and inactivity list, organized crime overview (who is in which crime, who is in none).
   - Your own cooldowns, bars, travel status and money.
   - Backup and restore of all your data.
@@ -152,7 +154,9 @@ Found a bug or have an idea? Open an [issue](https://github.com/DgkYY/Torn-Helpe
 - **Ranked War modu**
   - Rakip faction üyelerini çeker, hastane süresini canlı izler, FF'ye göre sıralar ve sıradaki hedefi verir.
 - **Faction yönetimi**
-  - War payout: vuruş başı ücret ya da havuz paylaşımı, ödendi işareti, tutarı tek tıkla kopyalama.
+  - War payout: vuruş başı ücret ya da havuz paylaşımı, ödendi işareti, tutarı tek tıkla kopyalama. "War rewards" kutusu savaş sonu ödüllerinin (case vb.) piyasa değerini gösterir (Hızlı Market gibi en ucuz Item Market ilanı), değiştirilebilir faction payını (varsayılan %30) ayırır, kalanı hit sayısına göre vuruş başı ücrete dağıtır. Savaş raporunda ödül yoksa değeri elle girebilirsin.
+  - OC takibi ve ödemeleri: biten her OC kendi kartında gösterilir: ödül (para + eşyaların piyasa değeri), değiştirilebilir faction payı (varsayılan %20), kalan o OC'ye katılanlara eşit bölünür.
+  - Ödemeler hep **faction bakiyesine** yapılır: Gönder düğmesi yalnızca Faction → Controls → Give to User sayfasını açar, tutarı üyenin bakiyesine sen eklersin. Script para göndermez. Ödeme Torn log'unda algılanınca (anahtarında Log erişimi gerekir) ya da Ödendi'ye basınca, kurduğun Discord webhook'una mesaj gider (OC için OC webhook'u, war için war webhook'u).
   - Üyeler ve pasiflik listesi, organized crime özeti (kim hangi crime'da, kim hiçbirinde değil).
   - Kendi cooldown, bar, seyahat ve para durumun.
   - Tüm verinin yedeklenmesi ve geri yüklenmesi.
