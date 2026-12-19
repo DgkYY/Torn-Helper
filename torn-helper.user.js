@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.55
+// @version      1.7.56
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3211,7 +3211,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.55', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.56', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -6911,11 +6911,12 @@
     for (i = 0; i < cells.length; i++) { lt = (cells[i].textContent || '').trim().toLowerCase().charAt(0); pat.push(lt && /[a-z]/.test(lt) ? lt : '_'); if (pat[i] !== '_') revealed[pat[i]] = 1; }
     for (i = 0; i < lis.length; i++) { lt = (lis[i].textContent || '').trim().toLowerCase().charAt(0); if (lt && (lis[i].className || '').trim()) { used.push(lt); if (!revealed[lt]) wrong[lt] = 1; } }
     var sig = pat.join('') + '|' + used.join(''); if (sig === ctHSig && b) return; ctHSig = sig;
-    var cand = CTH_WORDS.filter(function (w) {
+    var fil = function (w) {
       if (w.length !== pat.length) return false; var k;
       for (k = 0; k < w.length; k++) { if (pat[k] !== '_') { if (w[k] !== pat[k]) return false; } else if (revealed[w[k]] || wrong[w[k]]) return false; }
       return true;
-    }), score = {}, best = '', shown = cand.length ? 'cand' : 'freq';
+    }, cand = CTH_WORDS.filter(fil), fromDict = false, score = {}, best = '';
+    if (!cand.length && typeof WF_DICT === 'string') { cand = WF_DICT.split(' ').filter(fil); fromDict = true; }
     var pool = cand.length ? cand : [], unused = 'etaoinshrdlucmfwygpbvkxjqz'.split('').filter(function (c) { return used.indexOf(c) < 0; });
     pool.forEach(function (w) { var seen = {}; w.split('').forEach(function (c, k) { if (pat[k] === '_' && !seen[c] && used.indexOf(c) < 0) { seen[c] = 1; score[c] = (score[c] || 0) + 1; } }); });
     var ranked = cand.length ? Object.keys(score).sort(function (a, c) { return score[c] - score[a]; }) : unused;
@@ -6924,7 +6925,7 @@
     if (!b) { b = document.createElement('div'); b.id = 'th-cth-b'; b.style.cssText = 'position:fixed;top:70px;left:8px;z-index:100001;max-width:230px;background:#1f2937;border:1px solid #22c55e;border-radius:8px;padding:8px 10px;color:#e5e7eb;font:12px/1.4 Arial,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.6)'; document.body.appendChild(b); }
     b.innerHTML = '<div style="color:#86efac;font-weight:bold;margin-bottom:3px">Hangman</div><div style="font:bold 15px monospace;letter-spacing:2px">' + pat.join(' ').toUpperCase() + '</div>' +
       '<div style="margin-top:4px">' + T('Öneri', 'Suggestion') + ': <b style="color:#fde68a;font-size:16px">' + (best ? best.toUpperCase() : '-') + '</b></div>' +
-      '<div style="margin-top:4px;color:#9ca3af">' + (cand.length ? T('Olası kelimeler', 'Possible words') + ' (' + cand.length + '): ' + cand.slice(0, 8).join(', ') : T('Kelime listemde yok, harf sıklığına göre öneriyorum.', 'Not in my word list, suggesting by letter frequency.')) + '</div>';
+      '<div style="margin-top:4px;color:#9ca3af">' + (cand.length ? T('Olası kelimeler', 'Possible words') + (fromDict ? ' [' + T('genel sözlük', 'general dictionary') + ']' : '') + ' (' + cand.length + '): ' + cand.slice(0, 8).join(', ') : T('Kelime listemde yok, harf sıklığına göre öneriyorum.', 'Not in my word list, suggesting by letter frequency.')) + '</div>';
   }
   setInterval(cthTick, 500);
   /* Garland Assemble: find a path between the two entrances and show how many clicks each tile needs (you click yourself) */
@@ -7787,7 +7788,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.55';
+  var TH_VER = '1.7.56';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
@@ -7888,6 +7889,7 @@
     ['1.6.77', 'n', ['Merit takibi: Go to hospital N times ödülü için hastaneye düşme sayısı okunuyor.'], ['Merit tracker: the hospital visits count is now read for the Go to hospital N times award.']],
     ['1.6.78', 'o', ['Ayarlara teçhizat kayıtları eklendi: bu cihazdaki rakip teçhizat kayıtlarını JSON olarak kopyalayabilir veya temizleyebilirsin (ileride ortak veri için hazırlık).'], ['Settings now has loadout records: copy the opponent loadouts saved on this device as JSON or clear them (preparation for shared data later).']],
     ['1.6.79', 'n', ['Teçhizat kaydına saldırı sonucu, kazanılan respect ve (API ile) rakip seviyesi eklendi. Merit takibinde Win N attacks ödülü için eşleştirme kuralı düzeltildi. Saldırı sayfasındaki zincir sayısı da kaydediliyor.'], ['Loadout records now also keep the attack result, respect gained and (via API) the opponent level. Fixed the matching rule for the Win N attacks merit. The chain count shown on the attack page is saved too.']],
+    ['1.7.56', 'o', ['Duzeltme: Hangman, Noel listesinde olmayan kelimelerde (ornegin _OOSE) artik genel sozlukten olasi kelimeleri bulup ona gore harf onerir.'], ['Fix: Hangman now falls back to the general dictionary when the word is not in the Christmas list (e.g. _OOSE) and suggests letters from the possible words.']],
     ['1.7.55', 'o', ['Yeni: Christmas Town Word Fixer mini oyununda karisik harflerden yapilabilen kelimeleri listeler. Harfleri sen surukleyip birakirsin.'], ['New: Christmas Town Word Fixer minigame shows real words that can be made from the scrambled letters. You drag the letters yourself.']],
     ['1.7.54', 'o', ['Duzeltme: Combination Chest yardimcisi artik cark cevirince kirmizi isaret kalkinca sahte deneme eklemiyor; sadece hak sayisi dusunce kaydeder.'], ['Fix: the Combination Chest helper no longer logs fake attempts when a wheel is turned and its red mark clears; it records only when the attempts counter drops.']],
     ['1.7.53', 'o', ['Yeni: Combination Chest mini oyununda her yanlis denemeden sonra hangi hanenin yanlis oldugunu hatirlar, denenmemis rakamlardan bir sonraki oneriyi gosterir. Rakamlari sen cevirirsin.'], ['New: in the Combination Chest minigame it remembers which wheel was wrong after each attempt and suggests the next untried digits. You set the wheels yourself.']],
