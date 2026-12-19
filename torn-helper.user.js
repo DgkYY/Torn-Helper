@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.68
+// @version      1.7.69
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3452,7 +3452,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.68', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.69', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -7272,26 +7272,61 @@
     if (nbs.length !== 3) return;
     var hist = gmGet('cc-hist', null); if (!hist || typeof hist !== 'object' || !Array.isArray(hist.att)) hist = { att: [], rem: -1 };
     if (rem > hist.rem && hist.rem >= 0) hist = { att: [], rem: rem };
-    var d = [], w = [], anyW = false;
+    var d = [], st = [], cl = [], anyW = false;
+    function hue(el) {
+      var cs = el ? getComputedStyle(el) : null, c = cs ? [cs.backgroundColor, cs.borderTopColor, cs.color] : [], k, m;
+      for (k = 0; k < c.length; k++) { m = /rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)(?:[ ,/]+([\d.]+))?/.exec(c[k] || ''); if (!m || (m[4] !== undefined && Number(m[4]) < 0.15)) continue;
+        var r = +m[1], g = +m[2], b = +m[3], mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx - mn < 40) continue;
+        var h = mx === r ? ((g - b) / (mx - mn) + 6) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4; h *= 60;
+        return h < 22 || h > 330 ? 'r' : h < 70 ? 'y' : h < 170 ? 'g' : ''; }
+      return '';
+    }
     for (i = 0; i < 3; i++) {
       var sw = nbs[i].querySelector('[class*="swiper-wrapper"]'), ty = sw ? /translate3d\(\s*[-\d.]+px,\s*(-?[\d.]+)px/.exec(sw.style.transform || '') : null, ov = nbs[i].querySelector('[class*="overlay"]');
-      d.push(ty ? Math.round(Math.abs(Number(ty[1])) / 33) : 0); var wr = !!(ov && /wrong/i.test(ov.className)); w.push(wr ? 1 : 0); if (wr) anyW = true;
+      d.push(ty ? Math.round(Math.abs(Number(ty[1])) / 33) : 0);
+      var oc = ov ? String(ov.className) : '', sv = '';
+      /* yellow = the digit is in the code but in another place; green = right; red = not in the code */
+      if (/place|posit|partial|almost|close|misplac|yellow|orange|exist|present|contain|elsewhere|other/i.test(oc)) sv = 'y';
+      else if (/wrong|incorrect|red|error|fail/i.test(oc)) sv = 'r';
+      else if (/correct|right|green|success|match/i.test(oc)) sv = 'g';
+      else if (ov) sv = hue(ov) || hue(nbs[i]);
+      cl.push(oc.replace(/___\w+/g, '').trim()); st.push(sv); if (sv === 'r' || sv === 'y') anyW = true;
     }
-    /* record only when the attempts counter drops (a fresh result), not when you turn a wheel and its red flag clears */
-    /* the counter can drop a moment before the red flags appear, so keep a short "pending" window after a drop */
+    for (i = 0; i < 3; i++) if (!st[i]) st[i] = anyW ? 'g' : '';
+    /* record only when the attempts counter drops (a fresh result), not when you turn a wheel and its flag clears; the flags can show up a moment after the counter */
     if (rem >= 0 && rem < hist.rem) hist.pend = Date.now();
     if (hist.pend && Date.now() - hist.pend > 5000) hist.pend = 0;
-    if (anyW && rem >= 0 && (hist.pend || (hist.rem < 0 && !hist.att.length)) && d.every(function (x) { return x >= 1 && x <= 9; })) { hist.att.push({ d: d, w: w }); hist.pend = 0; }
+    if (anyW && rem >= 0 && (hist.pend || (hist.rem < 0 && !hist.att.length)) && d.every(function (x) { return x >= 1 && x <= 9; })) { hist.att.push({ d: d, s: st }); hist.pend = 0; }
     hist.rem = rem >= 0 ? rem : hist.rem; gmSet('cc-hist', hist);
-    var known = [0, 0, 0], tried = [{}, {}, {}], p;
-    hist.att.forEach(function (a) { for (p = 0; p < 3; p++) { if (a.w[p]) tried[p][a.d[p]] = 1; else known[p] = a.d[p]; } });
-    var sug = [], i2; for (p = 0; p < 3; p++) { if (known[p]) { sug.push(known[p]); continue; } var dg = 0; for (i2 = 1; i2 <= 9; i2++) { if (!tried[p][i2]) { dg = i2; break; } } sug.push(dg || '?'); }
-    var left = [0, 1, 2].map(function (q) { if (known[q]) return '\u2714'; var c = 0, z; for (z = 1; z <= 9; z++) if (!tried[q][z]) c++; return c; });
+    var atts = hist.att.map(function (a) { return { d: a.d, s: a.s || a.w.map(function (x) { return x ? 'r' : 'g'; }) }; });
+    function fb(c, g, multi) {
+      var out = ['', '', ''], used = [0, 0, 0], q, z;
+      for (q = 0; q < 3; q++) if (c[q] === g[q]) { out[q] = 'g'; used[q] = 1; }
+      for (q = 0; q < 3; q++) { if (out[q]) continue; var f = false;
+        for (z = 0; z < 3; z++) if (z !== q && c[z] === g[q] && (!multi || (!used[z] && out[z] !== 'g'))) { f = true; if (multi) used[z] = 1; break; }
+        out[q] = f ? 'y' : 'r'; }
+      return out;
+    }
+    function cands(multi) {
+      var res = [], a, b, c;
+      for (a = 1; a <= 9; a++) for (b = 1; b <= 9; b++) for (c = 1; c <= 9; c++) {
+        var code = [a, b, c], ok = true;
+        for (var t = 0; t < atts.length && ok; t++) { var f = fb(code, atts[t].d, multi); for (var k = 0; k < 3; k++) if (f[k] !== atts[t].s[k]) { ok = false; break; } }
+        if (ok) res.push(code);
+      }
+      return res;
+    }
+    var cs = cands(false); if (!cs.length) cs = cands(true);
+    cs.sort(function (x, y) { return new Set(y).size - new Set(x).size; });
+    var sug = cs.length ? cs[0] : ['?', '?', '?'];
     if (!b) { b = document.createElement('div'); b.id = 'th-ccc-b'; b.style.cssText = 'position:fixed;top:70px;left:8px;z-index:100001;max-width:240px;background:#1f2937;border:1px solid #22c55e;border-radius:8px;padding:8px 10px;color:#e5e7eb;font:12px/1.4 Arial,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.6)'; document.body.appendChild(b); }
+    var mark = { r: ['#f87171', '\u2717'], y: ['#fbbf24', '~'], g: ['#86efac', '\u2714'] };
     var h = '<div style="color:#86efac;font-weight:bold;margin-bottom:3px">Combination Chest</div>' +
-      (hist.att.length ? hist.att.map(function (a) { return '<div style="font-family:monospace">' + a.d.map(function (x, k) { return a.w[k] ? '<span style="color:#f87171">' + x + '\u2717</span>' : '<span style="color:#86efac">' + x + '\u2714</span>'; }).join(' ') + '</div>'; }).join('') : '<div style="color:#9ca3af">' + T('Henüz deneme yok.', 'No attempts yet.') + '</div>') +
+      (atts.length ? atts.map(function (a) { return '<div style="font-family:monospace">' + a.d.map(function (x, k) { var m = mark[a.s[k]] || mark.g; return '<span style="color:' + m[0] + '">' + x + m[1] + '</span>'; }).join(' ') + '</div>'; }).join('') : '<div style="color:#9ca3af">' + T('Henüz deneme yok.', 'No attempts yet.') + '</div>') +
+      '<div style="color:#9ca3af;font-size:11px">' + T('Yeşil ✔ doğru yer · Sarı ~ sayı var, yeri farklı · Kırmızı ✗ yok', 'Green ✔ right place · Yellow ~ in the code, other place · Red ✗ not in the code') + '</div>' +
       '<div style="margin-top:5px">' + T('Sıradaki öneri', 'Next suggestion') + ': <b style="color:#fde68a;font-size:16px;font-family:monospace">' + sug.join(' - ') + '</b></div>' +
-      '<div style="margin-top:3px;color:#9ca3af">' + T('Kalan olasılık (haneye göre)', 'Digits left per position') + ': ' + left.join(' / ') + (rem >= 0 ? ' · ' + T('hak', 'attempts') + ': ' + rem : '') + '</div>';
+      '<div style="margin-top:3px;color:#9ca3af">' + T('Kalan olasılık', 'Possible codes left') + ': ' + (cs.length || '?') + (rem >= 0 ? ' · ' + T('hak', 'attempts') + ': ' + rem : '') + '</div>' +
+      '<div style="margin-top:2px;color:#6b7280;font-size:10px">' + cl.join(' | ').replace(/[<>&"]/g, '') + '</div>';
     if (b.innerHTML !== h) b.innerHTML = h;
   }
   setInterval(cccTick, 400);
@@ -8078,7 +8113,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.68';
+  var TH_VER = '1.7.69';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
