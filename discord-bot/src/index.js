@@ -408,7 +408,7 @@ async function handleWithdrawButton(env, interaction, ctx) {
 }
 
 const COMMANDS = { balance: cmdBalance, verify: cmdVerify, oc: cmdOc, inactive: cmdInactive, withdraw: cmdWithdraw,
-  request: (env, i) => cmdRequest(env, i), player: (env, i) => cmdPlayer(env, i), faction: (env, i) => cmdFaction(env, i), levelling: (env) => cmdBoard(env, 'levelling'), gym: (env) => cmdBoard(env, 'gym') };
+  request: (env, i) => cmdRequest(env, i), player: (env, i) => cmdPlayer(env, i), faction: (env, i) => cmdFaction(env, i), levelling: (env) => cmdBoard(env, 'levelling'), gym: (env) => cmdBoard(env, 'gym'), help: (env, i) => cmdHelp(env, i) };
 const EPHEMERAL = new Set(['balance', 'verify', 'inactive', 'withdraw', 'request', 'help']);
 
 async function runCommand(env, interaction) {
