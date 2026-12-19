@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.49
+// @version      1.7.50
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3211,7 +3211,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.49', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.50', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -6948,13 +6948,19 @@
       cx.fill();
     }, 50);
   }
+  function xmDeco() {
+    var hat = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 34"><path d="M6 26C6 13 14 5 26 4c5 0 9 4 9 10-3-2-7-2-9 1 1 5 6 8 10 11z" fill="#d62828"/><path d="M6 26C6 20 8 15 11 11c-1 5 0 10 5 15z" fill="#a31d1d"/><rect x="3" y="24" width="38" height="9" rx="4.5" fill="#fff"/><rect x="3" y="29" width="38" height="4" rx="2" fill="#dfe6ee"/><circle cx="35" cy="12" r="5.5" fill="#fff"/><circle cx="36.5" cy="13.5" r="3" fill="#e6ecf3"/></svg>';
+    var cane = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 34"><path id="c" d="M13 31V10C13 4 9 3 7 3 4 3 3 6 3 8" fill="none" stroke="#8f1b1b" stroke-width="7.4" stroke-linecap="round"/><path d="M13 31V10C13 4 9 3 7 3 4 3 3 6 3 8" fill="none" stroke="#fff" stroke-width="5.2" stroke-linecap="round"/><path d="M13 31V10C13 4 9 3 7 3 4 3 3 6 3 8" fill="none" stroke="#d62828" stroke-width="5.2" stroke-dasharray="3.4 3.4" stroke-dashoffset="1"/></svg>';
+    return '.x-open::before{content:"";position:absolute;left:-4px;top:-22px;width:40px;height:31px;transform:rotate(-9deg);pointer-events:none;background:url("data:image/svg+xml,' + encodeURIComponent(hat) + '") center/contain no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.45))}' +
+      '.x-open::after{content:"";position:absolute;right:3px;top:calc(100% - 8px);width:15px;height:30px;pointer-events:none;background:url("data:image/svg+xml,' + encodeURIComponent(cane) + '") center/contain no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.45))}';
+  }
   function xmasApply() {
     var on = xmasOn(), st = root.getElementById('xm-css'), bar = root.getElementById('xm-bar'), sn = root.getElementById('xm-snow');
     if (!on) { [st, bar, sn].forEach(function (x) { if (x) x.remove(); }); xmasPage(false); return; }
     if (!st) {
       st = document.createElement('style'); st.id = 'xm-css';
       st.textContent = ':host{--accent:#c8102e;--bg:#eef6ef;--surface:#fbfffb;--line:#c3d9c8;--chip:#dcebdf;--focus:#1b7f3b}@media (prefers-color-scheme:dark){:host{--accent:#d63a30;--bg:#0f1a14;--surface:#15241b;--line:#27492f;--chip:#1f3a29;--focus:#6ee7a0}}' +
-        '.x-open{background:#b3261e !important;color:#fff !important;border:2px solid #22c55e !important}.x-open::before{content:"";position:absolute;left:6px;top:-13px;width:28px;height:15px;border-radius:70% 40% 0 0;background:radial-gradient(circle at 86% 18%,#fff 0 3.2px,transparent 3.7px),linear-gradient(#fff,#fff) 0 100%/100% 4px no-repeat,#d62828;pointer-events:none}.x-open::after{content:"";position:absolute;right:10px;top:calc(100% - 1px);width:14px;height:22px;pointer-events:none;background:radial-gradient(circle at 7px 6px,transparent 0 3px,#d62828 3.2px 4.6px,transparent 5px) 0 0/14px 12px no-repeat,repeating-linear-gradient(180deg,#fff 0 3px,#d62828 3px 6px) 9px 6px/5px 16px no-repeat}' +
+        '.x-open{background:#b3261e !important;color:#fff !important;border:2px solid #22c55e !important}' + xmDeco() + '' +
         '.xm-bar{margin:0 0 12px;padding:8px 12px;text-align:center;font-weight:700;color:#fff;border-radius:8px;background:linear-gradient(90deg,#b3261e,#1b7f3b,#b3261e)}' +
         '#xm-snow{position:fixed;inset:0;pointer-events:none;z-index:2147483001;overflow:hidden}#xm-snow span{position:absolute;top:-20px;color:#fff;text-shadow:0 0 3px rgba(0,0,0,.45);animation:xmf linear infinite}@keyframes xmf{to{transform:translate(24px,105vh)}}@media (prefers-reduced-motion:reduce){#xm-snow{display:none}}';
       root.appendChild(st);
@@ -7648,7 +7654,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.49';
+  var TH_VER = '1.7.50';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
@@ -7749,6 +7755,7 @@
     ['1.6.77', 'n', ['Merit takibi: Go to hospital N times ödülü için hastaneye düşme sayısı okunuyor.'], ['Merit tracker: the hospital visits count is now read for the Go to hospital N times award.']],
     ['1.6.78', 'o', ['Ayarlara teçhizat kayıtları eklendi: bu cihazdaki rakip teçhizat kayıtlarını JSON olarak kopyalayabilir veya temizleyebilirsin (ileride ortak veri için hazırlık).'], ['Settings now has loadout records: copy the opponent loadouts saved on this device as JSON or clear them (preparation for shared data later).']],
     ['1.6.79', 'n', ['Teçhizat kaydına saldırı sonucu, kazanılan respect ve (API ile) rakip seviyesi eklendi. Merit takibinde Win N attacks ödülü için eşleştirme kuralı düzeltildi. Saldırı sayfasındaki zincir sayısı da kaydediliyor.'], ['Loadout records now also keep the attack result, respect gained and (via API) the opponent level. Fixed the matching rule for the Win N attacks merit. The chain count shown on the attack page is saved too.']],
+    ['1.7.50', 'o', ['Iyilestirme: Noel temasinda Torn-Helper dugmesindeki Noel Baba sapkasi ve baston seker daha ayrintili cizildi (golgeli, kivrimli sapka; kancali baston).'], ['Improvement: the Santa hat and candy cane on the Torn-Helper button in the Christmas theme are drawn in more detail (shaded curved hat, hooked cane).']],
     ['1.7.49', 'o', ['Yeni: Hangman mini oyununda kelime kaliplarini ve harf oneri kutusu. Noel kelime listesinden olasi kelimeleri filtreler, sonraki en iyi harfi yesil cerceveyle gosterir. Harfe sen tiklarsin. Kelime listede yoksa harf sikligina gore onerir.'], ['New: Hangman minigame helper with the word pattern and a suggestion box. It filters a Christmas word list and outlines the best next letter in green. You click the letter yourself. If the word is not in the list it falls back to letter frequency.']],
     ['1.7.48', 'o', ['Yeni: Snowball Shooter mini oyununda Grinch yesil cerceve ve VUR, Noel Baba kirmizi cerceve ve VURMA etiketi alir. Tiklamayi sen yaparsin. Christmas Town yardimcisi ayariyla acilip kapanir.'], ['New: in the Snowball Shooter minigame the Grinch gets a green frame and SHOOT, Santa gets a red frame and DONT. You still do the clicking. Controlled by the Christmas Town helper setting.']],
     ['1.7.47', 'o', ['Duzeltme: Noel temasinda Torn-Helper dugmesindeki bozuk yazi (uD83C...) giderildi; dugmenin ustune Noel Baba sapkasi, altina sarkan baston seker eklendi.'], ['Fix: the broken text (uD83C...) on the Torn-Helper button in the Christmas theme is gone; the button now has a Santa hat on top and a candy cane hanging below.']],
