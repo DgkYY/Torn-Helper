@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.66
+// @version      1.7.67
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3452,7 +3452,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.66', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.67', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -7430,13 +7430,21 @@
     for (i = 0; i < items.length; i++) { var im = items[i].querySelector('img'), ty = ctnType(im && im.getAttribute('src')); cnt[ty] = (cnt[ty] || 0) + 1; ctnMark(items[i], ty, ty === 'Chest' ? '#f59e0b' : ty === 'Key' ? '#a78bfa' : '#34d399', ty === 'Chest' ? 1.9 : 1.6); }
     for (i = 0; i < npcs.length; i++) { var h = (npcs[i].innerHTML || '').toLowerCase(), nm = h.indexOf('santa') >= 0 ? 'Santa' : h.indexOf('grinch') >= 0 ? 'Grinch' : 'NPC'; nn.push(nm); ctnMark(npcs[i], nm, nm === 'Grinch' ? '#f87171' : '#60a5fa', 1.3); }
     var box = document.createElement('div'); box.id = 'th-ctn-box';
-    box.style.cssText = 'position:fixed;top:70px;right:8px;z-index:100001;width:190px;background:#1f2937;border:1px solid #f59e0b;border-radius:8px;padding:8px 10px;color:#e5e7eb;font:12px/1.4 Arial,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.6)';
+    var bp = gmGet('ct-box-pos', null), bmin = gmGet('ct-box-min', 1) !== 0;
+    box.style.cssText = 'position:fixed;' + (bp && isFinite(bp.x) && isFinite(bp.y) ? 'left:' + Math.max(0, Math.min(bp.x, innerWidth - 60)) + 'px;top:' + Math.max(0, Math.min(bp.y, innerHeight - 30)) + 'px;' : 'top:70px;right:8px;') + 'z-index:100001;width:190px;background:#1f2937;border:1px solid #f59e0b;border-radius:8px;padding:8px 10px;color:#e5e7eb;font:12px/1.4 Arial,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.6)';
     var rows = Object.keys(cnt).map(function (k) { return '<div style="display:flex;justify-content:space-between"><span>' + k + '</span><b>' + cnt[k] + '</b></div>'; }).join('');
-    box.innerHTML = '<div style="color:#fbbf24;font-weight:bold;margin-bottom:3px">' + T('Christmas Town yardımcı', 'Christmas Town helper') + '</div>' + (rows || '<div style="color:#9ca3af">' + T('Yakında item yok', 'No items nearby') + '</div>') +
+    box.innerHTML = '<div id="th-ctn-h" title="' + T('Sürükle: taşı · Tıkla: aç/kapat', 'Drag: move · Click: expand/collapse') + '" style="cursor:move;user-select:none;touch-action:none;color:#fbbf24;font-weight:bold;margin-bottom:3px">' + (bmin ? '\u25B8 ' : '\u25BE ') + T('Christmas Town yardımcı', 'Christmas Town helper') + '</div><div id="th-ctn-body"' + (bmin ? ' hidden' : '') + '>' + (rows || '<div style="color:#9ca3af">' + T('Yakında item yok', 'No items nearby') + '</div>') +
       (nn.length ? '<div style="margin-top:3px;color:#93c5fd">NPC: ' + nn.join(', ') + '</div>' : '') +
       '<div style="margin-top:6px;border-top:1px solid #374151;padding-top:5px;color:#9ca3af">' + T('Kayıtlı yanıt', 'Captured replies') + ': ' + cap.length + '</div>' +
-      '<button type="button" id="th-ctn-cp" style="margin-top:4px;width:100%;cursor:pointer;background:#374151;color:#f9fafb;border:1px solid #4b5563;border-radius:5px;padding:4px">' + T('Kayıtları kopyala', 'Copy captured data') + '</button>';
+      '<button type="button" id="th-ctn-cp" style="margin-top:4px;width:100%;cursor:pointer;background:#374151;color:#f9fafb;border:1px solid #4b5563;border-radius:5px;padding:4px">' + T('Kayıtları kopyala', 'Copy captured data') + '</button></div>';
+    if (bmin) box.style.width = 'auto';
     document.body.appendChild(box);
+    (function () {
+      var h = box.querySelector('#th-ctn-h'), sx = 0, sy = 0, ox = 0, oy = 0, mv = false, dn = false;
+      h.addEventListener('pointerdown', function (e) { dn = true; mv = false; sx = e.clientX; sy = e.clientY; var r = box.getBoundingClientRect(); ox = r.left; oy = r.top; try { h.setPointerCapture(e.pointerId); } catch (x) {} });
+      h.addEventListener('pointermove', function (e) { if (!dn) return; if (!mv && Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) < 5) return; mv = true; box.style.right = 'auto'; box.style.left = Math.max(0, Math.min(ox + e.clientX - sx, innerWidth - 60)) + 'px'; box.style.top = Math.max(0, Math.min(oy + e.clientY - sy, innerHeight - 30)) + 'px'; });
+      h.addEventListener('pointerup', function () { if (!dn) return; dn = false; if (mv) { gmSet('ct-box-pos', { x: parseInt(box.style.left, 10), y: parseInt(box.style.top, 10) }); } else { gmSet('ct-box-min', bmin ? 0 : 1); ctnLast = ''; } });
+    })();
     box.querySelector('#th-ctn-cp').addEventListener('click', function (e) { e.stopPropagation(); var t = JSON.stringify(gmGet('ct-cap', []) || []); try { GM_setClipboard(t); } catch (x) {} this.textContent = T('Kopyalandı', 'Copied'); });
     ctnLast = items.length + '|' + npcs.length + '|' + cap.length + '|1|' + document.querySelectorAll('[data-th-ctn]').length;
   }
@@ -8067,7 +8075,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.66';
+  var TH_VER = '1.7.67';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
