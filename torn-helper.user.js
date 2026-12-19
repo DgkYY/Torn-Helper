@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.56
+// @version      1.7.57
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3211,7 +3211,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.56', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.57', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -7082,11 +7082,28 @@
       cx.fill();
     }, 50);
   }
+  function xmLeft() { var b = root.querySelector('.x-open'), r = b && b.getBoundingClientRect(); return r && r.width ? r.left < 80 : /l$/.test(ui.corner || ''); }
+  var xmSide = null;
+  setInterval(function () { var st = root.getElementById('xm-css'); if (!st) return; var l = xmLeft(); if (xmSide !== null && xmSide !== l) { st.remove(); xmasApply(); } xmSide = l; }, 2000);
   function xmDeco() {
-    var hat = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 34"><path d="M6 26C6 13 14 5 26 4c5 0 9 4 9 10-3-2-7-2-9 1 1 5 6 8 10 11z" fill="#d62828"/><path d="M6 26C6 20 8 15 11 11c-1 5 0 10 5 15z" fill="#a31d1d"/><rect x="3" y="24" width="38" height="9" rx="4.5" fill="#fff"/><rect x="3" y="29" width="38" height="4" rx="2" fill="#dfe6ee"/><circle cx="35" cy="12" r="5.5" fill="#fff"/><circle cx="36.5" cy="13.5" r="3" fill="#e6ecf3"/></svg>';
-    var cane = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 34"><path id="c" d="M13 31V10C13 4 9 3 7 3 4 3 3 6 3 8" fill="none" stroke="#8f1b1b" stroke-width="7.4" stroke-linecap="round"/><path d="M13 31V10C13 4 9 3 7 3 4 3 3 6 3 8" fill="none" stroke="#fff" stroke-width="5.2" stroke-linecap="round"/><path d="M13 31V10C13 4 9 3 7 3 4 3 3 6 3 8" fill="none" stroke="#d62828" stroke-width="5.2" stroke-dasharray="3.4 3.4" stroke-dashoffset="1"/></svg>';
-    return '.x-open::before{content:"";position:absolute;left:-4px;top:-22px;width:40px;height:31px;transform:rotate(-9deg);pointer-events:none;background:url("data:image/svg+xml,' + encodeURIComponent(hat) + '") center/contain no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.45))}' +
-      '.x-open::after{content:"";position:absolute;right:3px;top:calc(100% - 8px);width:15px;height:30px;pointer-events:none;background:url("data:image/svg+xml,' + encodeURIComponent(cane) + '") center/contain no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.45))}';
+    var top = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 105 36\"><g transform=\"translate(0 5)\"><path d=\"M70 26C70 17 78 12 86 14C94 16 98 24 96 30L70 30Z\" fill=\"#c9924e\"/><path d=\"M70 26C70 20 74 15 79 14C75 19 75 25 78 30L70 30Z\" fill=\"#a8692b\"/><path d=\"M80 14L83 8L85.5 13L88.5 7L90 13L94 9L93 15Z\" fill=\"#c9924e\" stroke=\"#a8692b\" stroke-width=\".8\"/><path d=\"M80 14C85 17 90 16 94 14\" fill=\"none\" stroke=\"#b0221c\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><rect x=\"82\" y=\"3\" width=\"6.5\" height=\"6.5\" rx=\".8\" fill=\"#2e9e57\" transform=\"rotate(-12 85 6)\"/><rect x=\"84.2\" y=\"3\" width=\"2\" height=\"6.5\" fill=\"#ffd54a\" transform=\"rotate(-12 85 6)\"/><rect x=\"88\" y=\"5\" width=\"5.5\" height=\"5.5\" rx=\".8\" fill=\"#d62828\" transform=\"rotate(14 90 8)\"/><rect x=\"90\" y=\"5\" width=\"1.6\" height=\"5.5\" fill=\"#fff\" transform=\"rotate(14 90 8)\"/><path d=\"M39 30C37 21 43 15 52 15C61 15 67 21 65 30Z\" fill=\"#d62828\"/><path d=\"M39 30C37 23 40 18 45 16C43 21 43 26 46 30Z\" fill=\"#a31d1d\"/><rect x=\"40\" y=\"23.5\" width=\"24\" height=\"3.2\" fill=\"#2b2b2b\"/><rect x=\"49\" y=\"22.8\" width=\"6\" height=\"4.6\" rx=\"1\" fill=\"#ffd54a\"/><path d=\"M44 21C40 22 36 25 33 26\" fill=\"none\" stroke=\"#d62828\" stroke-width=\"5\" stroke-linecap=\"round\"/><circle cx=\"31.5\" cy=\"26.4\" r=\"3\" fill=\"#fff\"/><circle cx=\"52\" cy=\"11.5\" r=\"6.4\" fill=\"#f2c9a0\"/><circle cx=\"48.6\" cy=\"13\" r=\"1.3\" fill=\"#f0a08a\" opacity=\".8\"/><circle cx=\"55.4\" cy=\"13\" r=\"1.3\" fill=\"#f0a08a\" opacity=\".8\"/><circle cx=\"49.8\" cy=\"10.3\" r=\".9\" fill=\"#222\"/><circle cx=\"54.2\" cy=\"10.3\" r=\".9\" fill=\"#222\"/><circle cx=\"52\" cy=\"12.4\" r=\"1.2\" fill=\"#e8907a\"/><path d=\"M45.4 12C45 22.5 59 22.5 58.6 12C57 15.6 53.8 15 52 15C50.2 15 47 15.6 45.4 12Z\" fill=\"#fff\"/><path d=\"M49.4 15.6Q52 17.2 54.6 15.6\" fill=\"none\" stroke=\"#c9a28a\" stroke-width=\".8\" stroke-linecap=\"round\"/><path d=\"M45.2 9.4C44.6 1.5 52 -2 61 3.2C58.4 3 56.6 5 58.8 9.4Z\" fill=\"#d62828\"/><path d=\"M45.2 9.4C44.8 5 47 1.5 51 .4C48.6 3.6 48.6 6.6 49.6 9.4Z\" fill=\"#a31d1d\"/><rect x=\"44.4\" y=\"7.6\" width=\"15.2\" height=\"4\" rx=\"2\" fill=\"#fff\"/><circle cx=\"62\" cy=\"4\" r=\"3.2\" fill=\"#fff\"/></g></svg>", deer = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 178 54\"><path d=\"M63 40Q63 48.5 73 48.5L170 48.5\" fill=\"none\" stroke=\"#7a5a12\" stroke-width=\"4.4\" stroke-linecap=\"round\"/><path d=\"M63 40Q63 48.5 73 48.5L170 48.5\" fill=\"none\" stroke=\"#e0b73a\" stroke-width=\"2.8\" stroke-linecap=\"round\"/><path d=\"M84 43L84 48M150 43L150 48\" stroke=\"#8b6b1a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><path d=\"M26 28Q46 18 68 23M30 31Q50 27 68 26\" fill=\"none\" stroke=\"#7a4a1e\" stroke-width=\"1.2\" stroke-linecap=\"round\"/><path d=\"M38 38L34 48L38 48M44 38L46 48L50 48M24 38L18 46L21.500 48M30 38L28 48L32 48\" fill=\"none\" stroke=\"#7a4f28\" stroke-width=\"3.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M52 29Q57 25 55 21\" fill=\"none\" stroke=\"#9b6a3c\" stroke-width=\"3\" stroke-linecap=\"round\"/><ellipse cx=\"38\" cy=\"30\" rx=\"17\" ry=\"9\" fill=\"#9b6a3c\"/><ellipse cx=\"36\" cy=\"34\" rx=\"12\" ry=\"4.200\" fill=\"#d7b98f\" opacity=\".7\"/><path d=\"M26 26C20 24 18 20 18 15L24 15C25 19 28 22 32 23Z\" fill=\"#9b6a3c\"/><path d=\"M26 30L34 22L38 26L30 34Z\" fill=\"#c8102e\" opacity=\".9\"/><circle cx=\"30\" cy=\"32\" r=\"2.2\" fill=\"#ffd54a\"/><ellipse cx=\"15\" cy=\"15.5\" rx=\"7.500\" ry=\"5.200\" fill=\"#9b6a3c\"/><ellipse cx=\"9\" cy=\"17.500\" rx=\"3.800\" ry=\"3\" fill=\"#c79a68\"/><circle cx=\"6.800\" cy=\"17.200\" r=\"2.600\" fill=\"#e63946\"/><circle cx=\"6.200\" cy=\"16.400\" r=\".8\" fill=\"#fff\" opacity=\".7\"/><circle cx=\"14\" cy=\"13\" r=\"1.100\" fill=\"#222\"/><path d=\"M17 11L21 8L25 9M21 8L22 3M24 9L28 5M19 10.500L15 5M15 5L12 1.500M15 5L18 1\" fill=\"none\" stroke=\"#d9b98a\" stroke-width=\"1.800\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M20.500 11L20.500 15L24 14\" fill=\"#8a5a30\"/></svg>";
+    var art = gmGet('xm-art2', null);
+    if (art && typeof art.top === 'string' && typeof art.deer === 'string') { top = art.top; deer = art.deer; }
+    var lf = xmLeft(), U = function (x) { return 'url("data:image/svg+xml,' + encodeURIComponent(x) + '") center/contain no-repeat'; };
+    return '.x-open::before{content:"";position:absolute;left:0;top:-33px;width:105px;height:36px;pointer-events:none;background:' + U(top) + ';filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))}' +
+      '.x-open::after{content:"";position:absolute;' + (lf ? 'right:-68px;transform:scaleX(-1);' : 'left:-68px;') + 'top:-8px;width:178px;height:54px;pointer-events:none;background:' + U(deer) + ';filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))}';
+  }
+  function xmArtLoad() {
+    var art = gmGet('xm-art2', null);
+    if (art && art.at && Date.now() - art.at < 12 * 3600 * 1000) return;
+    var base = 'https://raw.githubusercontent.com/DgkYY/Torn-Helper/main/assets/christmas/', q = '?t=' + Math.floor(Date.now() / 3600000);
+    function get(n) { return gmFetch(base + n + q).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { t = String(t || '').trim(); return /^<svg[\s>]/.test(t) && t.length < 30000 && !/<script|onload|<foreignObject/i.test(t) ? t : ''; }); }
+    Promise.all([get('button-top.svg'), get('button-deer.svg')]).then(function (r) {
+      if (!r[0] || !r[1]) { if (art) { art.at = Date.now(); gmSet('xm-art2', art); } return; }
+      var ch = !art || art.top !== r[0] || art.deer !== r[1];
+      gmSet('xm-art2', { top: r[0], deer: r[1], at: Date.now() });
+      if (ch) { var st = root.getElementById('xm-css'); if (st) { st.remove(); xmasApply(); } }
+    }).catch(function () {});
   }
   function xmasApply() {
     var on = xmasOn(), st = root.getElementById('xm-css'), bar = root.getElementById('xm-bar'), sn = root.getElementById('xm-snow');
@@ -7106,7 +7123,7 @@
       for (k = 0; k < 16; k++) h += '<span style="left:' + Math.round(Math.random() * 100) + '%;font-size:' + (10 + Math.round(Math.random() * 12)) + 'px;animation-duration:' + (7 + Math.round(Math.random() * 9)) + 's;animation-delay:-' + Math.round(Math.random() * 12) + 's">\u2744</span>';
       sn.innerHTML = h; root.appendChild(sn);
     }
-    xmasPage(true);
+    xmasPage(true); xmArtLoad();
   }
   setTimeout(xmasApply, 1500); setInterval(xmasApply, 600000); document.addEventListener('th-lang', function () { setTimeout(xmasApply, 50); });
   /* Christmas Town helper (host scope) */
@@ -7788,7 +7805,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.56';
+  var TH_VER = '1.7.57';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
@@ -7889,6 +7906,7 @@
     ['1.6.77', 'n', ['Merit takibi: Go to hospital N times ödülü için hastaneye düşme sayısı okunuyor.'], ['Merit tracker: the hospital visits count is now read for the Go to hospital N times award.']],
     ['1.6.78', 'o', ['Ayarlara teçhizat kayıtları eklendi: bu cihazdaki rakip teçhizat kayıtlarını JSON olarak kopyalayabilir veya temizleyebilirsin (ileride ortak veri için hazırlık).'], ['Settings now has loadout records: copy the opponent loadouts saved on this device as JSON or clear them (preparation for shared data later).']],
     ['1.6.79', 'n', ['Teçhizat kaydına saldırı sonucu, kazanılan respect ve (API ile) rakip seviyesi eklendi. Merit takibinde Win N attacks ödülü için eşleştirme kuralı düzeltildi. Saldırı sayfasındaki zincir sayısı da kaydediliyor.'], ['Loadout records now also keep the attack result, respect gained and (via API) the opponent level. Fixed the matching rule for the Win N attacks merit. The chain count shown on the attack page is saved too.']],
+    ['1.7.57', 'o', ['Noel dugmesi: Torn-Helper yazisi artik Noel Baba\'nin kizagi; onde ren geyigi cekiyor, ustunde Noel Baba ve hediye cuvali var. Resimler GitHub\'daki assets/christmas klasorunden cekiliyor, kodu degistirmeden guncellenebilir.'], ['Christmas button: the Torn-Helper label is now Santa\'s sleigh, pulled by a reindeer, with Santa and a gift sack on top. The pictures are loaded from assets/christmas on GitHub, so they can be updated without touching the code.']],
     ['1.7.56', 'o', ['Duzeltme: Hangman, Noel listesinde olmayan kelimelerde (ornegin _OOSE) artik genel sozlukten olasi kelimeleri bulup ona gore harf onerir.'], ['Fix: Hangman now falls back to the general dictionary when the word is not in the Christmas list (e.g. _OOSE) and suggests letters from the possible words.']],
     ['1.7.55', 'o', ['Yeni: Christmas Town Word Fixer mini oyununda karisik harflerden yapilabilen kelimeleri listeler. Harfleri sen surukleyip birakirsin.'], ['New: Christmas Town Word Fixer minigame shows real words that can be made from the scrambled letters. You drag the letters yourself.']],
     ['1.7.54', 'o', ['Duzeltme: Combination Chest yardimcisi artik cark cevirince kirmizi isaret kalkinca sahte deneme eklemiyor; sadece hak sayisi dusunce kaydeder.'], ['Fix: the Combination Chest helper no longer logs fake attempts when a wheel is turned and its red mark clears; it records only when the attempts counter drops.']],
