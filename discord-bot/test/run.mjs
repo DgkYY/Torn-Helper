@@ -49,7 +49,7 @@ globalThis.fetch = async (input, init = {}) => {
     if (p === '/v2/faction/members') body = { members };
     else if (p === '/v2/faction/balance') body = { balance };
     else if (p === '/v2/faction/crimes') { assert.equal(url.searchParams.get('cat'), 'available'); body = { crimes }; }
-    else if (p === '/v2/user/999/discord') body = { discord: { discord_id: '999', user_id: 4 } };
+    else if (p === '/v2/user/999/discord') { assert.ok(url.searchParams.get('timestamp')); body = { discord: { discord_id: '999', user_id: 4 } }; }
     else if (p === '/v2/user/555/discord') body = { error: { code: 6, error: 'Incorrect ID' } };
     else if (p === '/v2/faction/chain') body = { chain: fake.chain };
     else if (p === '/v2/faction/wars') body = { wars: { ranked: fake.war, raids: [], territory: [] }, pacts: [] };
@@ -193,7 +193,7 @@ console.log('\nAll tests passed');
   const r = await worker.fetch(new Request('https://bot.example/setup'), env, ctx());
   assert.equal(r.status, 200);
   const put = discordCalls.find((d) => d.method === 'PUT' && d.path === '/api/v10/applications/APP/guilds/G/commands');
-  assert.ok(put && put.body.length === 11);
+  assert.ok(put && put.body.length === 12);
   discordCalls.length = 0;
   await env.STATE.put('commands', 'old');
   let c = ctx(); await worker.scheduled({ scheduledTime: Date.UTC(2026, 11, 19, 10, 30) }, env, c); await c.done();
@@ -457,5 +457,21 @@ const posts = (calls, ch) => calls.filter((d) => d.method === 'POST' && d.path =
   r = await interact('help', undefined, { roles: ['COUNCIL'] });
   assert.match(r.reply, /Council only.*\/inactive/s);
   console.log('✓ help');
+}
+
+// 23. /link (Council manual link)
+{
+  let r = await interact('link', [{ name: 'member', value: '4444' }, { name: 'torn_id', value: '3' }]);
+  assert.match(r.reply, /Only the Council/);
+  r = await interact('link', [{ name: 'member', value: '4444' }, { name: 'torn_id', value: 'cara' }], { roles: ['COUNCIL'] });
+  assert.match(r.reply, /Torn \*\*ID\*\*/);
+  r = await interact('link', [{ name: 'member', value: '4444' }, { name: 'torn_id', value: '3' }], { roles: ['COUNCIL'] });
+  assert.match(r.reply, /Linked <@4444> to \*\*Cara\*\* \[3\]/);
+  assert.equal(await env.LINKS.get('d:4444'), '3'); assert.equal(await env.LINKS.get('t:3'), '4444');
+  assert.ok(r.calls.some((c) => c.method === 'PUT' && c.path === '/api/v10/guilds/G/members/4444/roles/MYM'));
+  assert.ok(r.calls.some((c) => c.method === 'PATCH' && c.path === '/api/v10/guilds/G/members/4444' && c.body.nick === 'Cara [3]'));
+  r = await interact('link', [{ name: 'member', value: '4445' }, { name: 'torn_id', value: '999999' }], { roles: ['COUNCIL'] });
+  assert.match(r.reply, /they're not in MyM/);
+  console.log('✓ council /link');
 }
 console.log('\nALL TESTS PASSED');

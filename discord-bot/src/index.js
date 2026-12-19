@@ -232,7 +232,7 @@ async function cmdVerify(env, interaction) {
   const did = discordUserId(interaction);
   let tornId;
   try {
-    const r = await torn(env, `/user/${did}/discord`);
+    const r = await torn(env, `/user/${did}/discord`, { timestamp: String(nowSec()) }); // bypass Torn's cache
     tornId = r.discord?.user_id;
   } catch (e) {
     if (e.tornCode === 6 || e.tornCode === 7) tornId = null; else throw e;
@@ -240,11 +240,16 @@ async function cmdVerify(env, interaction) {
   if (!tornId) {
     return 'I couldn\'t find a Torn account linked to your Discord yet. Do this first:\n1. Join **Torn\'s official Discord server** and type `/verify` **there**.\n2. Open the link the Torn bot gives you and **confirm on torn.com**.\n3. Come back here and run `/verify` again (if it still fails, wait a few minutes).';
   }
+  return finishLink(env, did, tornId, true);
+}
+
+// Saves the Discord <-> Torn link, gives the role and nickname. Used by /verify and the Council's /link.
+async function finishLink(env, did, tornId, selfVerify) {
   const members = await getMembers(env);
-  const me = members.find((m) => m.id === tornId);
+  const me = members.find((m) => m.id === Number(tornId));
   await env.LINKS.put(`d:${did}`, String(tornId));
   await env.LINKS.put(`t:${tornId}`, did);
-  if (!me) return `Linked to Torn ID ${tornId}, but you're not in MyM, so no member role was given. Apply here: https://www.torn.com/factions.php?step=profile&ID=${cfg(env).factionId}`;
+  if (!me) return `Linked to Torn ID ${tornId}, but ${selfVerify ? 'you\'re' : 'they\'re'} not in MyM, so no member role was given. Apply here: https://www.torn.com/factions.php?step=profile&ID=${cfg(env).factionId}`;
 
   const notes = [];
   if (env.MEMBER_ROLE_ID) {
@@ -256,7 +261,14 @@ async function cmdVerify(env, interaction) {
     catch { /* server owner / higher role: ignore */ }
   }
   if (await once(env, `welcomed:${me.id}`)) await dmUser(env, did, welcomeText(me.name));
-  return `✅ Verified as **${me.name}** [${me.id}] — welcome to MyM! 🔥 ${notes.join(' ')}`.trim();
+  return (selfVerify ? `✅ Verified as **${me.name}** [${me.id}] — welcome to MyM! 🔥 ` : `✅ Linked <@${did}> to **${me.name}** [${me.id}]. `) + notes.join(' ');
+}
+
+async function cmdLink(env, interaction) {
+  if (!isCouncil(env, interaction)) return 'Only the Council can link accounts. Use `/verify` to link yourself.';
+  const o = Object.fromEntries((interaction.data.options || []).map((x) => [x.name, x.value]));
+  if (!/^\d+$/.test(String(o.torn_id || ''))) return 'Give the member\'s Torn **ID** (the number in their profile link).';
+  return finishLink(env, String(o.member), String(o.torn_id), false);
 }
 
 async function cmdOc(env) {
@@ -299,8 +311,16 @@ const COMMAND_DEFS = [
   { name: 'levelling', description: 'Under level 15: attacks this week' },
   { name: 'gym', description: 'Level 15+: gym energy this week' },
   { name: 'help', description: 'List all MyM Bot commands' },
+  {
+    name: 'link',
+    description: 'Council: link a member\'s Discord to their Torn ID by hand',
+    options: [
+      { type: 6, name: 'member', description: 'The Discord member', required: true },
+      { type: 3, name: 'torn_id', description: 'Their Torn ID', required: true },
+    ],
+  },
 ];
-const COMMANDS_VERSION = 'v7';
+const COMMANDS_VERSION = 'v8';
 
 async function registerCommands(env) {
   await discord(env, 'PUT', `/applications/${env.DISCORD_APP_ID}/guilds/${env.GUILD_ID}/commands`, COMMAND_DEFS);
@@ -408,8 +428,8 @@ async function handleWithdrawButton(env, interaction, ctx) {
 }
 
 const COMMANDS = { balance: cmdBalance, verify: cmdVerify, oc: cmdOc, inactive: cmdInactive, withdraw: cmdWithdraw,
-  request: (env, i) => cmdRequest(env, i), player: (env, i) => cmdPlayer(env, i), faction: (env, i) => cmdFaction(env, i), levelling: (env) => cmdBoard(env, 'levelling'), gym: (env) => cmdBoard(env, 'gym'), help: (env, i) => cmdHelp(env, i) };
-const EPHEMERAL = new Set(['balance', 'verify', 'inactive', 'withdraw', 'request', 'help']);
+  request: (env, i) => cmdRequest(env, i), player: (env, i) => cmdPlayer(env, i), faction: (env, i) => cmdFaction(env, i), levelling: (env) => cmdBoard(env, 'levelling'), gym: (env) => cmdBoard(env, 'gym'), help: (env, i) => cmdHelp(env, i), link: (env, i) => cmdLink(env, i) };
+const EPHEMERAL = new Set(['balance', 'verify', 'inactive', 'withdraw', 'request', 'help', 'link']);
 
 async function runCommand(env, interaction) {
   const name = interaction.data.name;
@@ -813,7 +833,8 @@ function cmdHelp(env, interaction) {
   if (isCouncil(env, interaction)) {
     lines.push('', '**Council only**',
       '`/balance member:<name|ID|all>` — anyone\'s balance',
-      '`/inactive` — inactive members and members not in an OC');
+      '`/inactive` — inactive members and members not in an OC',
+      '`/link member:@user torn_id:<ID>` — link someone by hand if `/verify` fails');
   }
   return lines.join('\n');
 }
