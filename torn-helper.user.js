@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.45
+// @version      1.7.46
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3211,7 +3211,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.45', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.46', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -6874,6 +6874,18 @@
     var t = e.target; if (!t || !t.closest) return;
     if (t.closest('#th-hov') || t.closest('a[href*="XID="]')) { clearTimeout(hovT); clearTimeout(hovHide); hovHide = setTimeout(hovClose, 250); }
   }, true);
+  /* Christmas Wreath minigame: ring every ornament (you still click them yourself) */
+  var ctwN = -1;
+  function ctwTick() {
+    var on = ui.ctn && /\/christmas_town\.php/i.test(location.pathname), imgs = on ? document.querySelectorAll('img[src*="christams_wreath/items"]') : [], i, el, b = document.getElementById('th-ctw-b');
+    var old = document.querySelectorAll('[data-th-ctw]');
+    if (!on || !imgs.length) { for (i = 0; i < old.length; i++) { old[i].style.boxShadow = ''; old[i].style.borderRadius = ''; old[i].style.animation = ''; old[i].removeAttribute('data-th-ctw'); } if (b) b.remove(); ctwN = -1; return; }
+    if (!document.getElementById('th-ctw-css')) { var st = document.createElement('style'); st.id = 'th-ctw-css'; st.textContent = '@keyframes thctw{0%,100%{box-shadow:0 0 0 2px #ef4444,0 0 8px 3px #fde047}50%{box-shadow:0 0 0 3px #fff,0 0 14px 6px #ef4444}}'; document.head.appendChild(st); }
+    for (i = 0; i < imgs.length; i++) { el = imgs[i].parentElement; if (!el || el.getAttribute('data-th-ctw')) continue; el.setAttribute('data-th-ctw', '1'); el.style.borderRadius = '50%'; el.style.animation = 'thctw 1s infinite'; }
+    if (!b) { b = document.createElement('div'); b.id = 'th-ctw-b'; b.style.cssText = 'position:fixed;top:70px;left:8px;z-index:100001;background:#1f2937;border:1px solid #ef4444;border-radius:8px;padding:6px 10px;color:#fde68a;font:bold 13px Arial,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.6)'; document.body.appendChild(b); }
+    var t = T('Süs sayısı', 'Ornaments') + ': ' + imgs.length; if (b.textContent !== t) b.textContent = t;
+  }
+  setInterval(ctwTick, 700);
   /* Christmas / New Year theme: switches on and off by date */
   function xmasOn() { if (ui.xms === false) return false; var d = new Date(); return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 5); }
   var xmCv = null, xmTm = 0, xmFl = [];
@@ -7595,7 +7607,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.45';
+  var TH_VER = '1.7.46';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
@@ -7696,6 +7708,7 @@
     ['1.6.77', 'n', ['Merit takibi: Go to hospital N times ödülü için hastaneye düşme sayısı okunuyor.'], ['Merit tracker: the hospital visits count is now read for the Go to hospital N times award.']],
     ['1.6.78', 'o', ['Ayarlara teçhizat kayıtları eklendi: bu cihazdaki rakip teçhizat kayıtlarını JSON olarak kopyalayabilir veya temizleyebilirsin (ileride ortak veri için hazırlık).'], ['Settings now has loadout records: copy the opponent loadouts saved on this device as JSON or clear them (preparation for shared data later).']],
     ['1.6.79', 'n', ['Teçhizat kaydına saldırı sonucu, kazanılan respect ve (API ile) rakip seviyesi eklendi. Merit takibinde Win N attacks ödülü için eşleştirme kuralı düzeltildi. Saldırı sayfasındaki zincir sayısı da kaydediliyor.'], ['Loadout records now also keep the attack result, respect gained and (via API) the opponent level. Fixed the matching rule for the Win N attacks merit. The chain count shown on the attack page is saved too.']],
+    ['1.7.46', 'o', ['Yeni: Christmas Wreath mini oyununda tum suslerin etrafina yanip sonen halka cizilir ve kac sus kaldigi yazar. Tiklamayi sen yaparsin. Christmas Town yardimcisi ayariyla acilip kapanir.'], ['New: in the Christmas Wreath minigame every ornament gets a pulsing ring and the number left is shown. You still do the clicking. Controlled by the Christmas Town helper setting.']],
     ['1.7.45', 'o', ['Yeni: Noel / yilbasi temasi. 1 Aralik - 5 Ocak arasi kendiliginden acilir (kirmizi-yesil renkler, ust seritte tebrik, kar taneleri, Helper dugmeleri) ve 5 Ocak ten sonra kendiliginden kapanir. Ayarlardan erken kapatilabilir.'], ['New: Christmas / New Year theme. It turns on by itself from Dec 1 to Jan 5 (red-green colours, greeting bar, falling snow, Helper buttons) and switches off by itself after Jan 5. Can be turned off earlier in Settings.']],
     ['1.7.44', 'o', ['Yeni (ilk surum): Christmas Town da yerdeki item, sandik, anahtar ve NPC ler buyutulup etiketlenir; sagda sayim kutusu. Ayrica Christmas Town yanitlarini kaydeder; Kayitlari kopyala ile bana gonderirsen bulunan itemler tablosu ve mini oyun yardimcilarini yapabilirim. Ayarlardan kapatilabilir.'], ['New (first version): in Christmas Town, items, chests, keys and NPCs are enlarged and labelled, with a count box on the right. It also records Christmas Town replies; send me the data via Copy captured data and I can build the found-items table and the minigame helpers. Can be turned off in Settings.']],
     ['1.7.43', 'o', ['Yeni: Faction a biri katilinca bildirim ve faction sohbetinde mavi satir ("X katildi!"). Sadece senin ekraninda gorunur, sohbete mesaj gonderilmez. Faction API yetkisi olan anahtar gerekir. Ayarlardan kapatilabilir.'], ['New: when someone joins the faction you get a notice and a blue line in the faction chat ("X joined!"). Only shown on your screen, nothing is sent to the chat. Needs an API key with faction access. Can be turned off in Settings.']],
