@@ -238,7 +238,7 @@ async function cmdVerify(env, interaction) {
     if (e.tornCode === 6 || e.tornCode === 7) tornId = null; else throw e;
   }
   if (!tornId) {
-    return 'I couldn\'t find a Torn account linked to your Discord. Link your Discord in Torn first (join the official Torn Discord server and verify there), then run `/verify` again.';
+    return 'I couldn\'t find a Torn account linked to your Discord yet. Do this first:\n1. Join **Torn\'s official Discord server** and type `/verify` **there**.\n2. Open the link the Torn bot gives you and **confirm on torn.com**.\n3. Come back here and run `/verify` again (if it still fails, wait a few minutes).';
   }
   const members = await getMembers(env);
   const me = members.find((m) => m.id === tornId);
