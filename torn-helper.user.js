@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.58
+// @version      1.7.59
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -25,6 +25,7 @@
 // @connect      torn-helper-server.th-helper.workers.dev
 // @connect      discord.com
 // @connect      discordapp.com
+// @connect      raw.githubusercontent.com
 // ==/UserScript==
 
 /* Torn PDA / eksik GM_ yedekleri: Tampermonkey zaten tanimliyorsa dokunmaz */
@@ -3211,7 +3212,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.58', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.59', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -7062,7 +7063,7 @@
   }
   setInterval(wfTick, 500);
   /* Christmas / New Year theme: switches on and off by date */
-  function xmasOn() { if (ui.xms === false) return false; var d = new Date(); return d.getMonth() === 11; }
+  function xmasOn() { if (ui.xms === false) return false; var n = Date.now(), y = new Date().getUTCFullYear(); return n >= Date.UTC(y, 11, 19, 10) && n < Date.UTC(y, 11, 31, 10); }
   var xmCv = null, xmTm = 0, xmFl = [];
   function xmasPage(on) {
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -7107,6 +7108,7 @@
     Promise.all(keys.map(function (k) { return get(files[k]); })).then(function (r) {
       var n = { at: Date.now() }, ch = false;
       keys.forEach(function (k, i) { n[k] = r[i] || (art && art[k]) || ''; if (n[k] !== ((art && art[k]) || '')) ch = true; });
+      if (!r.some(function (x) { return x; })) { if (art) { art.at = Date.now() - 11 * 3600 * 1000 - 3000000; gmSet('xm-art3', art); } return; }
       gmSet('xm-art3', n);
       if (ch) { var st = root.getElementById('xm-css'); if (st) { st.remove(); xmasApply(); } }
     });
@@ -7811,7 +7813,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.58';
+  var TH_VER = '1.7.59';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
