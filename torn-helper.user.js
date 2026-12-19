@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.64
+// @version      1.7.65
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3452,7 +3452,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.64', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.65', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -7231,15 +7231,24 @@
   }
   setInterval(ctgTick, 500);
   /* Santa Claws: the cats are the targets. Images are matched by fingerprint, unknown ones are flagged so they can be added */
-  var CCL_DB = { '152c5024': 0, 'd20291ca': 0, '41b5b80e': 1, '54196c68': 0, 'a1e53a89': 0, '9c02870b': 1, '164b6384': 1, '8fcd4aae': 0, 'e6b29901': 0 }, cclUnk = {};
+  var CCL_BASE = { '152c5024': 0, 'd20291ca': 0, '41b5b80e': 1, '54196c68': 0, 'a1e53a89': 0, '9c02870b': 1, '164b6384': 1, '8fcd4aae': 0, 'e6b29901': 0 }, cclUnk = {}, CCL_USER = gmGet('ccl-user', {}), CCL_REM = gmGet('ccl-rem', { at: 0, d: {} });
+  if (!CCL_USER || typeof CCL_USER !== 'object') CCL_USER = {}; if (!CCL_REM || typeof CCL_REM !== 'object' || !CCL_REM.d) CCL_REM = { at: 0, d: {} };
+  function cclVal(h) { var v = CCL_USER[h]; if (v === undefined) v = CCL_REM.d[h]; if (v === undefined) v = CCL_BASE[h]; return v; }
+  function cclRemLoad() {
+    if (Date.now() - (CCL_REM.at || 0) < 3600 * 1000) return; CCL_REM.at = Date.now();
+    gmFetch('https://raw.githubusercontent.com/DgkYY/Torn-Helper/main/assets/christmas/santa-claws.json?t=' + Math.floor(Date.now() / 3600000)).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (j && typeof j === 'object') { var d = {}; Object.keys(j).forEach(function (k) { if (/^[0-9a-f]{8}$/.test(k) && (j[k] === 0 || j[k] === 1)) d[k] = j[k]; }); CCL_REM.d = d; }
+      gmSet('ccl-rem', CCL_REM);
+    }).catch(function () { gmSet('ccl-rem', CCL_REM); });
+  }
   function cclHash(t) { var h = 0x811c9dc5, i; for (i = 0; i < t.length; i++) { h = Math.imul(h ^ t.charCodeAt(i), 0x01000193) >>> 0; } return ('00000000' + h.toString(16)).slice(-8); }
   function cclTick() {
     var on = ui.ctn && /\/christmas_town\.php/i.test(location.pathname), msg = on ? document.querySelector('[class*="ctMiniGameWrapper"] [class*="messageHeading"]') : null, b = document.getElementById('th-ccl-b'), i;
     var cells = msg && /claws/i.test(msg.textContent || '') ? document.querySelectorAll('[class*="ctMiniGameWrapper"] ul[class*="board"] li[class*="cell"]') : [];
     if (!cells.length) { if (b) b.remove(); return; }
-    var cats = 0, unk = 0; cclUnk = {};
+    var cats = 0, unk = 0; cclUnk = {}; cclRemLoad();
     for (i = 0; i < cells.length; i++) {
-      var im = cells[i].querySelector('img'), src = im ? (im.getAttribute('src') || '') : '', h = src ? cclHash(src) : '', v = CCL_DB[h], st = v === 1 ? 'cat' : v === 0 ? 'no' : 'unk', lb = cells[i].querySelector('.th-ccl-l');
+      var im = cells[i].querySelector('img'), src = im ? (im.getAttribute('src') || '') : '', h = src ? cclHash(src) : '', v = cclVal(h), st = v === 1 ? 'cat' : v === 0 ? 'no' : 'unk', lb = cells[i].querySelector('.th-ccl-l');
       if (cells[i].getAttribute('data-th-ccl') === st + h && (lb || st === 'no')) { if (st === 'cat') cats++; else if (st === 'unk') { unk++; cclUnk[h] = src; } continue; }
       cells[i].setAttribute('data-th-ccl', st + h); if (lb) lb.remove();
       cells[i].style.position = 'relative'; cells[i].style.outline = st === 'cat' ? '4px solid #22c55e' : st === 'unk' ? '4px dashed #f59e0b' : ''; cells[i].style.opacity = st === 'no' ? '0.4' : '';
@@ -7248,8 +7257,11 @@
     }
     if (!b) { b = document.createElement('div'); b.id = 'th-ccl-b'; b.style.cssText = 'position:fixed;top:70px;left:8px;z-index:100001;max-width:240px;background:#1f2937;border:1px solid #22c55e;border-radius:8px;padding:8px 10px;color:#e5e7eb;font:12px/1.4 Arial,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.6)'; document.body.appendChild(b); }
     var hh = '<div style="color:#86efac;font-weight:bold;margin-bottom:3px">Santa Claws</div><div>' + T('Kedi: ', 'Cats: ') + '<b>' + cats + '</b>' + (unk ? ' · ' + T('Bilinmeyen: ', 'Unknown: ') + '<b style="color:#fbbf24">' + unk + '</b>' : '') + '</div>' +
-      (unk ? '<div style="margin-top:4px;color:#9ca3af">' + T('Turuncu "?" resimleri tanımıyorum. Kopyalayıp bana gönder, listeye ekleyeyim.', 'I do not know the orange "?" pictures. Copy them and send them to me so I can add them.') + '</div><button type="button" id="th-ccl-cp" style="margin-top:4px;width:100%;cursor:pointer;background:#374151;color:#f9fafb;border:1px solid #4b5563;border-radius:5px;padding:4px">' + T('Bilinmeyenleri kopyala', 'Copy unknown pictures') + '</button>' : '');
-    if (b.getAttribute('data-h') !== hh) { b.setAttribute('data-h', hh); b.innerHTML = hh; var bt = b.querySelector('#th-ccl-cp'); if (bt) bt.addEventListener('click', function () { try { GM_setClipboard(JSON.stringify(cclUnk)); } catch (e) {} this.textContent = T('Kopyalandı', 'Copied'); }); }
+      (unk ? '<div style="margin-top:4px;color:#9ca3af">' + T('Turuncu "?" resimleri henüz tanımıyorum. Aşağıda her biri için Kedi / Kedi değil seç, kaydedilir ve işaretlenir.', 'I do not know the orange "?" pictures yet. Pick Cat / Not cat for each one below; it is saved and marked.') + '</div><div style="max-height:52vh;overflow:auto;margin-top:4px">' +
+        Object.keys(cclUnk).map(function (k) { return '<div style="display:flex;align-items:center;gap:5px;margin:3px 0"><img src="' + cclUnk[k].replace(/"/g, '') + '" style="width:44px;height:44px;object-fit:contain;background:#374151;border-radius:4px"><button type="button" data-ccl="' + k + '" data-v="1" style="cursor:pointer;background:#166534;color:#fff;border:0;border-radius:5px;padding:4px 7px">\uD83D\uDC31 ' + T('Kedi', 'Cat') + '</button><button type="button" data-ccl="' + k + '" data-v="0" style="cursor:pointer;background:#7f1d1d;color:#fff;border:0;border-radius:5px;padding:4px 7px">' + T('Kedi değil', 'Not cat') + '</button></div>'; }).join('') + '</div>' : '') +
+      (Object.keys(CCL_USER).length ? '<button type="button" id="th-ccl-cp" style="margin-top:4px;width:100%;cursor:pointer;background:#374151;color:#f9fafb;border:1px solid #4b5563;border-radius:5px;padding:4px">' + T('Öğrendiklerimi kopyala', 'Copy what I taught') + '</button>' : '');
+    if (b.getAttribute('data-h') !== hh) { b.setAttribute('data-h', hh); b.innerHTML = hh; var bt = b.querySelector('#th-ccl-cp'); if (bt) bt.addEventListener('click', function () { try { GM_setClipboard(JSON.stringify(CCL_USER)); } catch (e) {} this.textContent = T('Kopyalandı', 'Copied'); });
+      b.querySelectorAll('button[data-ccl]').forEach(function (x) { x.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); CCL_USER[x.getAttribute('data-ccl')] = Number(x.getAttribute('data-v')); gmSet('ccl-user', CCL_USER); cclTick(); }); }); }
   }
   setInterval(cclTick, 400);
   /* Combination Chest: the game flags every wrong wheel, so remember them and suggest only untried digits (you set the wheels yourself) */
@@ -8054,7 +8066,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.64';
+  var TH_VER = '1.7.65';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
