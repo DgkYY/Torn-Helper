@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.48
+// @version      1.7.49
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3211,7 +3211,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.48', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.49', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -6901,6 +6901,32 @@
     }
   }
   setInterval(ctsTick, 250);
+  /* Hangman: suggest the next letter from a Christmas word list (you still click the letter yourself) */
+  var CTH_WORDS = ('christmas santa claus reindeer rudolph sleigh snowman snowflake snowflakes snowball snowfall winter holly ivy mistletoe tinsel ornament ornaments wreath garland stocking stockings chimney fireplace present presents gifts gift elf elves workshop northpole candy candycane cane peppermint gingerbread cookie cookies eggnog cocoa carol carols caroling jingle bells bell angel star stars manger nativity shepherd shepherds wiseman magi gold frankincense myrrh bethlehem advent calendar eve noel yule yuletide tree evergreen pinecone fir spruce lights candle candles ribbon bow wrapping paper card cards grinch scrooge frosty dasher dancer prancer vixen comet cupid donner blitzen jolly merry festive cheer joy peace love family feast turkey ham pudding fruitcake stuffing cranberry chestnut chestnuts roasting sledding skating skates snowshoe scarf mittens gloves boots hat coat igloo icicle icicles frost freeze blizzard snowstorm ice snowy sparkle glitter shimmer wonderland december holiday holidays tradition toys toy doll train teddy teddybear rocking drum drummer partridge pear turtle doves hens geese swans maids ladies lords pipers twelve boxing kwanzaa hanukkah menorah dreidel latke new year midnight countdown fireworks champagne resolution party confetti balloon toast sparkler solstice midwinter krampus nutcracker sugarplum fairy mouse king polar express conductor ticket hotchocolate marshmallow whipped cream cinnamon nutmeg ginger clove spice spiced cider wassail mulled wine brandy fudge toffee caramel chocolate truffle panettone stollen yulelog shortbread snowangel snowfort sleighbells santasack reindeers rooftop rooftops stockingstuffer lump coal naughty nice list wish wishes dream dreams magic magical miracle blessing blessings sleigh ride sled toboggan snowboard skiing lodge cabin cottage hearth ember embers log logs fire flames warm cozy blanket pajamas slippers').split(/\s+/).filter(function (w, i, a) { return w && a.indexOf(w) === i; });
+  var ctHSig = '';
+  function cthTick() {
+    var on = ui.ctn && /\/christmas_town\.php/i.test(location.pathname), cells = on ? document.querySelectorAll('ul[class*="word"] li[class*="cell"]') : [], lis = on ? document.querySelectorAll('ul[class*="alphabet"] li') : [], b = document.getElementById('th-cth-b'), i;
+    if (!on || !cells.length || !lis.length) { if (b) b.remove(); var oo = document.querySelectorAll('[data-th-cth]'); for (i = 0; i < oo.length; i++) { oo[i].style.outline = ''; oo[i].removeAttribute('data-th-cth'); } ctHSig = ''; return; }
+    var pat = [], used = [], revealed = {}, wrong = {}, lt;
+    for (i = 0; i < cells.length; i++) { lt = (cells[i].textContent || '').trim().toLowerCase().charAt(0); pat.push(lt && /[a-z]/.test(lt) ? lt : '_'); if (pat[i] !== '_') revealed[pat[i]] = 1; }
+    for (i = 0; i < lis.length; i++) { lt = (lis[i].textContent || '').trim().toLowerCase().charAt(0); if (lt && (lis[i].className || '').trim()) { used.push(lt); if (!revealed[lt]) wrong[lt] = 1; } }
+    var sig = pat.join('') + '|' + used.join(''); if (sig === ctHSig && b) return; ctHSig = sig;
+    var cand = CTH_WORDS.filter(function (w) {
+      if (w.length !== pat.length) return false; var k;
+      for (k = 0; k < w.length; k++) { if (pat[k] !== '_') { if (w[k] !== pat[k]) return false; } else if (revealed[w[k]] || wrong[w[k]]) return false; }
+      return true;
+    }), score = {}, best = '', shown = cand.length ? 'cand' : 'freq';
+    var pool = cand.length ? cand : [], unused = 'etaoinshrdlucmfwygpbvkxjqz'.split('').filter(function (c) { return used.indexOf(c) < 0; });
+    pool.forEach(function (w) { var seen = {}; w.split('').forEach(function (c, k) { if (pat[k] === '_' && !seen[c] && used.indexOf(c) < 0) { seen[c] = 1; score[c] = (score[c] || 0) + 1; } }); });
+    var ranked = cand.length ? Object.keys(score).sort(function (a, c) { return score[c] - score[a]; }) : unused;
+    best = ranked[0] || '';
+    for (i = 0; i < lis.length; i++) { lt = (lis[i].textContent || '').trim().toLowerCase().charAt(0); if (lt === best) { lis[i].setAttribute('data-th-cth', '1'); lis[i].style.outline = '3px solid #22c55e'; } else if (lis[i].getAttribute('data-th-cth')) { lis[i].style.outline = ''; lis[i].removeAttribute('data-th-cth'); } }
+    if (!b) { b = document.createElement('div'); b.id = 'th-cth-b'; b.style.cssText = 'position:fixed;top:70px;left:8px;z-index:100001;max-width:230px;background:#1f2937;border:1px solid #22c55e;border-radius:8px;padding:8px 10px;color:#e5e7eb;font:12px/1.4 Arial,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.6)'; document.body.appendChild(b); }
+    b.innerHTML = '<div style="color:#86efac;font-weight:bold;margin-bottom:3px">Hangman</div><div style="font:bold 15px monospace;letter-spacing:2px">' + pat.join(' ').toUpperCase() + '</div>' +
+      '<div style="margin-top:4px">' + T('Öneri', 'Suggestion') + ': <b style="color:#fde68a;font-size:16px">' + (best ? best.toUpperCase() : '-') + '</b></div>' +
+      '<div style="margin-top:4px;color:#9ca3af">' + (cand.length ? T('Olası kelimeler', 'Possible words') + ' (' + cand.length + '): ' + cand.slice(0, 8).join(', ') : T('Kelime listemde yok, harf sıklığına göre öneriyorum.', 'Not in my word list, suggesting by letter frequency.')) + '</div>';
+  }
+  setInterval(cthTick, 500);
   /* Christmas / New Year theme: switches on and off by date */
   function xmasOn() { if (ui.xms === false) return false; var d = new Date(); return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 5); }
   var xmCv = null, xmTm = 0, xmFl = [];
@@ -7622,7 +7648,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.48';
+  var TH_VER = '1.7.49';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
@@ -7723,6 +7749,7 @@
     ['1.6.77', 'n', ['Merit takibi: Go to hospital N times ödülü için hastaneye düşme sayısı okunuyor.'], ['Merit tracker: the hospital visits count is now read for the Go to hospital N times award.']],
     ['1.6.78', 'o', ['Ayarlara teçhizat kayıtları eklendi: bu cihazdaki rakip teçhizat kayıtlarını JSON olarak kopyalayabilir veya temizleyebilirsin (ileride ortak veri için hazırlık).'], ['Settings now has loadout records: copy the opponent loadouts saved on this device as JSON or clear them (preparation for shared data later).']],
     ['1.6.79', 'n', ['Teçhizat kaydına saldırı sonucu, kazanılan respect ve (API ile) rakip seviyesi eklendi. Merit takibinde Win N attacks ödülü için eşleştirme kuralı düzeltildi. Saldırı sayfasındaki zincir sayısı da kaydediliyor.'], ['Loadout records now also keep the attack result, respect gained and (via API) the opponent level. Fixed the matching rule for the Win N attacks merit. The chain count shown on the attack page is saved too.']],
+    ['1.7.49', 'o', ['Yeni: Hangman mini oyununda kelime kaliplarini ve harf oneri kutusu. Noel kelime listesinden olasi kelimeleri filtreler, sonraki en iyi harfi yesil cerceveyle gosterir. Harfe sen tiklarsin. Kelime listede yoksa harf sikligina gore onerir.'], ['New: Hangman minigame helper with the word pattern and a suggestion box. It filters a Christmas word list and outlines the best next letter in green. You click the letter yourself. If the word is not in the list it falls back to letter frequency.']],
     ['1.7.48', 'o', ['Yeni: Snowball Shooter mini oyununda Grinch yesil cerceve ve VUR, Noel Baba kirmizi cerceve ve VURMA etiketi alir. Tiklamayi sen yaparsin. Christmas Town yardimcisi ayariyla acilip kapanir.'], ['New: in the Snowball Shooter minigame the Grinch gets a green frame and SHOOT, Santa gets a red frame and DONT. You still do the clicking. Controlled by the Christmas Town helper setting.']],
     ['1.7.47', 'o', ['Duzeltme: Noel temasinda Torn-Helper dugmesindeki bozuk yazi (uD83C...) giderildi; dugmenin ustune Noel Baba sapkasi, altina sarkan baston seker eklendi.'], ['Fix: the broken text (uD83C...) on the Torn-Helper button in the Christmas theme is gone; the button now has a Santa hat on top and a candy cane hanging below.']],
     ['1.7.46', 'o', ['Yeni: Christmas Wreath mini oyununda tum suslerin etrafina yanip sonen halka cizilir ve kac sus kaldigi yazar. Tiklamayi sen yaparsin. Christmas Town yardimcisi ayariyla acilip kapanir.'], ['New: in the Christmas Wreath minigame every ornament gets a pulsing ring and the number left is shown. You still do the clicking. Controlled by the Christmas Town helper setting.']],
