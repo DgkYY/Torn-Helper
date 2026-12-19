@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.53
+// @version      1.7.54
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3211,7 +3211,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.53', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.54', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -7015,17 +7015,15 @@
     if (!box) { if (b) b.remove(); return; }
     var nbs = box.querySelectorAll('[class*="number-block"]'), msg = document.querySelector('[class*="game-actions"] [class*="message"]'), mm = msg ? /(\d+)\s*attempt/i.exec(msg.textContent || '') : null, rem = mm ? Number(mm[1]) : -1, i;
     if (nbs.length !== 3) return;
-    var hist = gmGet('cc-hist', null); if (!hist || typeof hist !== 'object' || !Array.isArray(hist.att)) hist = { att: [], rem: 9 };
-    if (rem > hist.rem || (rem === 4 && hist.att.length)) hist = { att: [], rem: rem };
+    var hist = gmGet('cc-hist', null); if (!hist || typeof hist !== 'object' || !Array.isArray(hist.att)) hist = { att: [], rem: -1 };
+    if (rem > hist.rem && hist.rem >= 0) hist = { att: [], rem: rem };
     var d = [], w = [], anyW = false;
     for (i = 0; i < 3; i++) {
       var sw = nbs[i].querySelector('[class*="swiper-wrapper"]'), ty = sw ? /translate3d\(\s*[-\d.]+px,\s*(-?[\d.]+)px/.exec(sw.style.transform || '') : null, ov = nbs[i].querySelector('[class*="overlay"]');
       d.push(ty ? Math.round(Math.abs(Number(ty[1])) / 33) : 0); var wr = !!(ov && /wrong/i.test(ov.className)); w.push(wr ? 1 : 0); if (wr) anyW = true;
     }
-    if (anyW && d.every(function (x) { return x >= 1 && x <= 9; })) {
-      var last = hist.att[hist.att.length - 1];
-      if (!last || last.d.join('') !== d.join('') || last.w.join('') !== w.join('')) hist.att.push({ d: d, w: w });
-    }
+    /* record only when the attempts counter drops (a fresh result), not when you turn a wheel and its red flag clears */
+    if (anyW && rem >= 0 && (rem < hist.rem || (hist.rem < 0 && !hist.att.length)) && d.every(function (x) { return x >= 1 && x <= 9; })) hist.att.push({ d: d, w: w });
     hist.rem = rem >= 0 ? rem : hist.rem; gmSet('cc-hist', hist);
     var known = [0, 0, 0], tried = [{}, {}, {}], p;
     hist.att.forEach(function (a) { for (p = 0; p < 3; p++) { if (a.w[p]) tried[p][a.d[p]] = 1; else known[p] = a.d[p]; } });
@@ -7766,7 +7764,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.53';
+  var TH_VER = '1.7.54';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
@@ -7867,6 +7865,7 @@
     ['1.6.77', 'n', ['Merit takibi: Go to hospital N times ödülü için hastaneye düşme sayısı okunuyor.'], ['Merit tracker: the hospital visits count is now read for the Go to hospital N times award.']],
     ['1.6.78', 'o', ['Ayarlara teçhizat kayıtları eklendi: bu cihazdaki rakip teçhizat kayıtlarını JSON olarak kopyalayabilir veya temizleyebilirsin (ileride ortak veri için hazırlık).'], ['Settings now has loadout records: copy the opponent loadouts saved on this device as JSON or clear them (preparation for shared data later).']],
     ['1.6.79', 'n', ['Teçhizat kaydına saldırı sonucu, kazanılan respect ve (API ile) rakip seviyesi eklendi. Merit takibinde Win N attacks ödülü için eşleştirme kuralı düzeltildi. Saldırı sayfasındaki zincir sayısı da kaydediliyor.'], ['Loadout records now also keep the attack result, respect gained and (via API) the opponent level. Fixed the matching rule for the Win N attacks merit. The chain count shown on the attack page is saved too.']],
+    ['1.7.54', 'o', ['Duzeltme: Combination Chest yardimcisi artik cark cevirince kirmizi isaret kalkinca sahte deneme eklemiyor; sadece hak sayisi dusunce kaydeder.'], ['Fix: the Combination Chest helper no longer logs fake attempts when a wheel is turned and its red mark clears; it records only when the attempts counter drops.']],
     ['1.7.53', 'o', ['Yeni: Combination Chest mini oyununda her yanlis denemeden sonra hangi hanenin yanlis oldugunu hatirlar, denenmemis rakamlardan bir sonraki oneriyi gosterir. Rakamlari sen cevirirsin.'], ['New: in the Combination Chest minigame it remembers which wheel was wrong after each attempt and suggests the next untried digits. You set the wheels yourself.']],
     ['1.7.52', 'o', ['Yeni: Santa Claws mini oyununda kedi resimleri yesil cerceve ve KEDI etiketi alir, diger bilinen resimler soluklasir, tanimadigi resimler turuncu soru isareti alir (Bilinmeyenleri kopyala ile bana gonderirsen listeye eklerim). Tiklamayi sen yaparsin.'], ['New: in the Santa Claws minigame cat pictures get a green frame and a CAT label, other known pictures are dimmed and pictures it does not know get an orange question mark (send them with Copy unknown pictures and I will add them). You still do the clicking.']],
     ['1.7.51', 'o', ['Yeni: Garland Assemble mini oyununda iki giris arasindaki en kisa yolu bulur; yoldaki her karede kac kez tiklaman gerektigini gosterir (kirmizi N, yesil tamam). Tiklamayi sen yaparsin.'], ['New: in the Garland Assemble minigame it finds the shortest path between the two entrances and shows how many clicks each tile on the path needs (red N, green done). You still do the clicking.']],
