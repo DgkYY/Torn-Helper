@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.67
+// @version      1.7.68
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3452,7 +3452,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.67', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.68', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -7278,7 +7278,10 @@
       d.push(ty ? Math.round(Math.abs(Number(ty[1])) / 33) : 0); var wr = !!(ov && /wrong/i.test(ov.className)); w.push(wr ? 1 : 0); if (wr) anyW = true;
     }
     /* record only when the attempts counter drops (a fresh result), not when you turn a wheel and its red flag clears */
-    if (anyW && rem >= 0 && (rem < hist.rem || (hist.rem < 0 && !hist.att.length)) && d.every(function (x) { return x >= 1 && x <= 9; })) hist.att.push({ d: d, w: w });
+    /* the counter can drop a moment before the red flags appear, so keep a short "pending" window after a drop */
+    if (rem >= 0 && rem < hist.rem) hist.pend = Date.now();
+    if (hist.pend && Date.now() - hist.pend > 5000) hist.pend = 0;
+    if (anyW && rem >= 0 && (hist.pend || (hist.rem < 0 && !hist.att.length)) && d.every(function (x) { return x >= 1 && x <= 9; })) { hist.att.push({ d: d, w: w }); hist.pend = 0; }
     hist.rem = rem >= 0 ? rem : hist.rem; gmSet('cc-hist', hist);
     var known = [0, 0, 0], tried = [{}, {}, {}], p;
     hist.att.forEach(function (a) { for (p = 0; p < 3; p++) { if (a.w[p]) tried[p][a.d[p]] = 1; else known[p] = a.d[p]; } });
@@ -8075,7 +8078,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.67';
+  var TH_VER = '1.7.68';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
