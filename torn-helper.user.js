@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.47
+// @version      1.7.48
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3211,7 +3211,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.47', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.48', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -6886,6 +6886,21 @@
     var t = T('Süs sayısı', 'Ornaments') + ': ' + imgs.length; if (b.textContent !== t) b.textContent = t;
   }
   setInterval(ctwTick, 700);
+  /* Snowball Shooter: mark Grinch (shoot) and Santa (do not shoot); you still click yourself */
+  function ctsTick() {
+    var on = ui.ctn && /\/christmas_town\.php/i.test(location.pathname), btns = on ? document.querySelectorAll('[class*="moving-block"] button[class*="figureWrapper"]') : [], i, bt, im, alt, san, old = document.querySelectorAll('[data-th-cts]');
+    if (!on || !btns.length) { for (i = 0; i < old.length; i++) { old[i].style.outline = ''; old[i].style.filter = ''; var lb = old[i].querySelector('.th-cts-l'); if (lb) lb.remove(); old[i].removeAttribute('data-th-cts'); } return; }
+    for (i = 0; i < btns.length; i++) {
+      bt = btns[i]; if (bt.getAttribute('data-th-cts')) continue;
+      im = bt.querySelector('img[class*="mainImage"]') || bt.querySelector('img[alt]'); alt = String((im && im.getAttribute('alt')) || '').toLowerCase(); san = alt.indexOf('santa') >= 0;
+      var col = san ? '#ef4444' : '#22c55e';
+      bt.setAttribute('data-th-cts', san ? 'santa' : 'grinch'); bt.style.outline = '3px solid ' + col; bt.style.filter = 'drop-shadow(0 0 8px ' + col + ')';
+      var l = document.createElement('span'); l.className = 'th-cts-l'; l.textContent = san ? '\u2716 ' + T('VURMA', "DON'T") : '\u2714 ' + T('VUR', 'SHOOT');
+      l.style.cssText = 'position:absolute;left:50%;top:-18px;transform:translateX(-50%);white-space:nowrap;background:' + col + ';color:#fff;border-radius:4px;padding:0 5px;font:bold 11px/1.5 Arial,sans-serif;pointer-events:none;z-index:10';
+      bt.appendChild(l);
+    }
+  }
+  setInterval(ctsTick, 250);
   /* Christmas / New Year theme: switches on and off by date */
   function xmasOn() { if (ui.xms === false) return false; var d = new Date(); return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 5); }
   var xmCv = null, xmTm = 0, xmFl = [];
@@ -7607,7 +7622,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.47';
+  var TH_VER = '1.7.48';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
@@ -7708,6 +7723,7 @@
     ['1.6.77', 'n', ['Merit takibi: Go to hospital N times ödülü için hastaneye düşme sayısı okunuyor.'], ['Merit tracker: the hospital visits count is now read for the Go to hospital N times award.']],
     ['1.6.78', 'o', ['Ayarlara teçhizat kayıtları eklendi: bu cihazdaki rakip teçhizat kayıtlarını JSON olarak kopyalayabilir veya temizleyebilirsin (ileride ortak veri için hazırlık).'], ['Settings now has loadout records: copy the opponent loadouts saved on this device as JSON or clear them (preparation for shared data later).']],
     ['1.6.79', 'n', ['Teçhizat kaydına saldırı sonucu, kazanılan respect ve (API ile) rakip seviyesi eklendi. Merit takibinde Win N attacks ödülü için eşleştirme kuralı düzeltildi. Saldırı sayfasındaki zincir sayısı da kaydediliyor.'], ['Loadout records now also keep the attack result, respect gained and (via API) the opponent level. Fixed the matching rule for the Win N attacks merit. The chain count shown on the attack page is saved too.']],
+    ['1.7.48', 'o', ['Yeni: Snowball Shooter mini oyununda Grinch yesil cerceve ve VUR, Noel Baba kirmizi cerceve ve VURMA etiketi alir. Tiklamayi sen yaparsin. Christmas Town yardimcisi ayariyla acilip kapanir.'], ['New: in the Snowball Shooter minigame the Grinch gets a green frame and SHOOT, Santa gets a red frame and DONT. You still do the clicking. Controlled by the Christmas Town helper setting.']],
     ['1.7.47', 'o', ['Duzeltme: Noel temasinda Torn-Helper dugmesindeki bozuk yazi (uD83C...) giderildi; dugmenin ustune Noel Baba sapkasi, altina sarkan baston seker eklendi.'], ['Fix: the broken text (uD83C...) on the Torn-Helper button in the Christmas theme is gone; the button now has a Santa hat on top and a candy cane hanging below.']],
     ['1.7.46', 'o', ['Yeni: Christmas Wreath mini oyununda tum suslerin etrafina yanip sonen halka cizilir ve kac sus kaldigi yazar. Tiklamayi sen yaparsin. Christmas Town yardimcisi ayariyla acilip kapanir.'], ['New: in the Christmas Wreath minigame every ornament gets a pulsing ring and the number left is shown. You still do the clicking. Controlled by the Christmas Town helper setting.']],
     ['1.7.45', 'o', ['Yeni: Noel / yilbasi temasi. 1 Aralik - 5 Ocak arasi kendiliginden acilir (kirmizi-yesil renkler, ust seritte tebrik, kar taneleri, Helper dugmeleri) ve 5 Ocak ten sonra kendiliginden kapanir. Ayarlardan erken kapatilabilir.'], ['New: Christmas / New Year theme. It turns on by itself from Dec 1 to Jan 5 (red-green colours, greeting bar, falling snow, Helper buttons) and switches off by itself after Jan 5. Can be turned off earlier in Settings.']],
