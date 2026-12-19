@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.51
+// @version      1.7.52
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3211,7 +3211,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.51', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.52', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -6987,6 +6987,28 @@
     if (b.innerHTML !== h) b.innerHTML = h;
   }
   setInterval(ctgTick, 500);
+  /* Santa Claws: the cats are the targets. Images are matched by fingerprint, unknown ones are flagged so they can be added */
+  var CCL_DB = { '152c5024': 0, 'd20291ca': 0, '41b5b80e': 1, '54196c68': 0, 'a1e53a89': 0, '9c02870b': 1, '164b6384': 1, '8fcd4aae': 0, 'e6b29901': 0 }, cclUnk = {};
+  function cclHash(t) { var h = 0x811c9dc5, i; for (i = 0; i < t.length; i++) { h = Math.imul(h ^ t.charCodeAt(i), 0x01000193) >>> 0; } return ('00000000' + h.toString(16)).slice(-8); }
+  function cclTick() {
+    var on = ui.ctn && /\/christmas_town\.php/i.test(location.pathname), msg = on ? document.querySelector('[class*="ctMiniGameWrapper"] [class*="messageHeading"]') : null, b = document.getElementById('th-ccl-b'), i;
+    var cells = msg && /claws/i.test(msg.textContent || '') ? document.querySelectorAll('[class*="ctMiniGameWrapper"] ul[class*="board"] li[class*="cell"]') : [];
+    if (!cells.length) { if (b) b.remove(); return; }
+    var cats = 0, unk = 0; cclUnk = {};
+    for (i = 0; i < cells.length; i++) {
+      var im = cells[i].querySelector('img'), src = im ? (im.getAttribute('src') || '') : '', h = src ? cclHash(src) : '', v = CCL_DB[h], st = v === 1 ? 'cat' : v === 0 ? 'no' : 'unk', lb = cells[i].querySelector('.th-ccl-l');
+      if (cells[i].getAttribute('data-th-ccl') === st + h && (lb || st === 'no')) { if (st === 'cat') cats++; else if (st === 'unk') { unk++; cclUnk[h] = src; } continue; }
+      cells[i].setAttribute('data-th-ccl', st + h); if (lb) lb.remove();
+      cells[i].style.position = 'relative'; cells[i].style.outline = st === 'cat' ? '4px solid #22c55e' : st === 'unk' ? '4px dashed #f59e0b' : ''; cells[i].style.opacity = st === 'no' ? '0.4' : '';
+      if (st !== 'no') { var l = document.createElement('span'); l.className = 'th-ccl-l'; l.textContent = st === 'cat' ? '\uD83D\uDC31 ' + T('KEDİ', 'CAT') : '?'; l.style.cssText = 'position:absolute;left:4px;top:4px;z-index:5;padding:0 6px;border-radius:5px;font:bold 14px/1.5 Arial,sans-serif;pointer-events:none;color:#fff;background:' + (st === 'cat' ? '#16a34a' : '#d97706'); cells[i].appendChild(l); }
+      if (st === 'cat') cats++; else if (st === 'unk') { unk++; cclUnk[h] = src; }
+    }
+    if (!b) { b = document.createElement('div'); b.id = 'th-ccl-b'; b.style.cssText = 'position:fixed;top:70px;left:8px;z-index:100001;max-width:240px;background:#1f2937;border:1px solid #22c55e;border-radius:8px;padding:8px 10px;color:#e5e7eb;font:12px/1.4 Arial,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.6)'; document.body.appendChild(b); }
+    var hh = '<div style="color:#86efac;font-weight:bold;margin-bottom:3px">Santa Claws</div><div>' + T('Kedi: ', 'Cats: ') + '<b>' + cats + '</b>' + (unk ? ' · ' + T('Bilinmeyen: ', 'Unknown: ') + '<b style="color:#fbbf24">' + unk + '</b>' : '') + '</div>' +
+      (unk ? '<div style="margin-top:4px;color:#9ca3af">' + T('Turuncu "?" resimleri tanımıyorum. Kopyalayıp bana gönder, listeye ekleyeyim.', 'I do not know the orange "?" pictures. Copy them and send them to me so I can add them.') + '</div><button type="button" id="th-ccl-cp" style="margin-top:4px;width:100%;cursor:pointer;background:#374151;color:#f9fafb;border:1px solid #4b5563;border-radius:5px;padding:4px">' + T('Bilinmeyenleri kopyala', 'Copy unknown pictures') + '</button>' : '');
+    if (b.getAttribute('data-h') !== hh) { b.setAttribute('data-h', hh); b.innerHTML = hh; var bt = b.querySelector('#th-ccl-cp'); if (bt) bt.addEventListener('click', function () { try { GM_setClipboard(JSON.stringify(cclUnk)); } catch (e) {} this.textContent = T('Kopyalandı', 'Copied'); }); }
+  }
+  setInterval(cclTick, 400);
   /* Christmas / New Year theme: switches on and off by date */
   function xmasOn() { if (ui.xms === false) return false; var d = new Date(); return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 5); }
   var xmCv = null, xmTm = 0, xmFl = [];
@@ -7714,7 +7736,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.51';
+  var TH_VER = '1.7.52';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
@@ -7815,6 +7837,7 @@
     ['1.6.77', 'n', ['Merit takibi: Go to hospital N times ödülü için hastaneye düşme sayısı okunuyor.'], ['Merit tracker: the hospital visits count is now read for the Go to hospital N times award.']],
     ['1.6.78', 'o', ['Ayarlara teçhizat kayıtları eklendi: bu cihazdaki rakip teçhizat kayıtlarını JSON olarak kopyalayabilir veya temizleyebilirsin (ileride ortak veri için hazırlık).'], ['Settings now has loadout records: copy the opponent loadouts saved on this device as JSON or clear them (preparation for shared data later).']],
     ['1.6.79', 'n', ['Teçhizat kaydına saldırı sonucu, kazanılan respect ve (API ile) rakip seviyesi eklendi. Merit takibinde Win N attacks ödülü için eşleştirme kuralı düzeltildi. Saldırı sayfasındaki zincir sayısı da kaydediliyor.'], ['Loadout records now also keep the attack result, respect gained and (via API) the opponent level. Fixed the matching rule for the Win N attacks merit. The chain count shown on the attack page is saved too.']],
+    ['1.7.52', 'o', ['Yeni: Santa Claws mini oyununda kedi resimleri yesil cerceve ve KEDI etiketi alir, diger bilinen resimler soluklasir, tanimadigi resimler turuncu soru isareti alir (Bilinmeyenleri kopyala ile bana gonderirsen listeye eklerim). Tiklamayi sen yaparsin.'], ['New: in the Santa Claws minigame cat pictures get a green frame and a CAT label, other known pictures are dimmed and pictures it does not know get an orange question mark (send them with Copy unknown pictures and I will add them). You still do the clicking.']],
     ['1.7.51', 'o', ['Yeni: Garland Assemble mini oyununda iki giris arasindaki en kisa yolu bulur; yoldaki her karede kac kez tiklaman gerektigini gosterir (kirmizi N, yesil tamam). Tiklamayi sen yaparsin.'], ['New: in the Garland Assemble minigame it finds the shortest path between the two entrances and shows how many clicks each tile on the path needs (red N, green done). You still do the clicking.']],
     ['1.7.50', 'o', ['Iyilestirme: Noel temasinda Torn-Helper dugmesindeki Noel Baba sapkasi ve baston seker daha ayrintili cizildi (golgeli, kivrimli sapka; kancali baston).'], ['Improvement: the Santa hat and candy cane on the Torn-Helper button in the Christmas theme are drawn in more detail (shaded curved hat, hooked cane).']],
     ['1.7.49', 'o', ['Yeni: Hangman mini oyununda kelime kaliplarini ve harf oneri kutusu. Noel kelime listesinden olasi kelimeleri filtreler, sonraki en iyi harfi yesil cerceveyle gosterir. Harfe sen tiklarsin. Kelime listede yoksa harf sikligina gore onerir.'], ['New: Hangman minigame helper with the word pattern and a suggestion box. It filters a Christmas word list and outlines the best next letter in green. You click the letter yourself. If the word is not in the list it falls back to letter frequency.']],
