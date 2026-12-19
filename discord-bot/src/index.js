@@ -296,8 +296,9 @@ const COMMAND_DEFS = [
   },
   { name: 'player', description: 'Look up a Torn player', options: [{ type: 3, name: 'player', description: 'Torn ID (or name of a MyM member)', required: true }] },
   { name: 'faction', description: 'Look up a faction (default: MyM)', options: [{ type: 3, name: 'id', description: 'Faction ID', required: false }] },
+  { name: 'mvp', description: 'This week\'s top members so far (gym, attacks, OCs, revives)' },
 ];
-const COMMANDS_VERSION = 'v3';
+const COMMANDS_VERSION = 'v4';
 
 async function registerCommands(env) {
   await discord(env, 'PUT', `/applications/${env.DISCORD_APP_ID}/guilds/${env.GUILD_ID}/commands`, COMMAND_DEFS);
@@ -405,7 +406,7 @@ async function handleWithdrawButton(env, interaction, ctx) {
 }
 
 const COMMANDS = { balance: cmdBalance, verify: cmdVerify, oc: cmdOc, inactive: cmdInactive, withdraw: cmdWithdraw,
-  request: (env, i) => cmdRequest(env, i), player: (env, i) => cmdPlayer(env, i), faction: (env, i) => cmdFaction(env, i) };
+  request: (env, i) => cmdRequest(env, i), player: (env, i) => cmdPlayer(env, i), faction: (env, i) => cmdFaction(env, i), mvp: (env) => cmdMvp(env) };
 const EPHEMERAL = new Set(['balance', 'verify', 'inactive', 'withdraw', 'request']);
 
 async function runCommand(env, interaction) {
@@ -722,6 +723,63 @@ async function cmdFaction(env, interaction) {
   ].join('\n');
 }
 
+// ---------- Weekly MVP ----------
+// Torn gives running totals per member; the weekly number is the difference from last week's snapshot.
+
+const MVP_STATS = [
+  { stat: 'gymenergy', title: '💪 Gym energy spent', unit: 'E' },
+  { stat: 'attackswon', title: '⚔️ Attacks won', unit: '' },
+  { stat: 'organisedcrimesuccess', title: '🕵️ Successful OCs', unit: '' },
+  { stat: 'revives', title: '💉 Revives', unit: '' },
+];
+
+async function contributorTotals(env) {
+  const out = {};
+  for (const s of MVP_STATS) {
+    const { contributors = [] } = await torn(env, '/faction/contributors', { stat: s.stat, cat: 'current' });
+    out[s.stat] = Object.fromEntries(contributors.filter((c) => c.in_faction !== false).map((c) => [c.id, [c.username, c.value]]));
+  }
+  return out;
+}
+
+function mvpBoard(now, prev, top = 3) {
+  const medals = ['🥇', '🥈', '🥉', '4.', '5.'];
+  const sections = [];
+  for (const s of MVP_STATS) {
+    const cur = now[s.stat] || {};
+    const old = prev?.[s.stat] || {};
+    const rows = Object.entries(cur)
+      .map(([id, [name, v]]) => ({ id, name, diff: v - (old[id] ? old[id][1] : v) }))
+      .filter((r) => r.diff > 0)
+      .sort((a, b) => b.diff - a.diff)
+      .slice(0, top);
+    if (!rows.length) continue;
+    sections.push(`**${s.title}**\n` + rows.map((r, i) => `${medals[i]} ${r.name} — ${num(r.diff)}${s.unit ? ' ' + s.unit : ''}`).join('\n'));
+  }
+  return sections;
+}
+
+async function weeklyMvp(env) {
+  const now = await contributorTotals(env);
+  const prevRaw = await env.STATE.get('mvp:snapshot');
+  await env.STATE.put('mvp:snapshot', JSON.stringify({ at: nowSec(), ...now }));
+  if (!prevRaw || !env.GENERAL_CHANNEL_ID) return 0;
+  const sections = mvpBoard(now, JSON.parse(prevRaw));
+  if (!sections.length) return 0;
+  await sendToChannel(env, env.GENERAL_CHANNEL_ID,
+    `# 🏆 MyM Weekly MVPs\n${sections.join('\n\n')}\n\nGreat work everyone, new week starts now! 🔥`);
+  return sections.length;
+}
+
+async function cmdMvp(env) {
+  const prevRaw = await env.STATE.get('mvp:snapshot');
+  if (!prevRaw) return 'The first weekly snapshot hasn\'t been taken yet. Stats start counting from next Monday.';
+  const prev = JSON.parse(prevRaw);
+  const sections = mvpBoard(await contributorTotals(env), prev, 5);
+  if (!sections.length) return `Nothing yet this week (since ${ts(prev.at, 'f')}).`;
+  return `📊 **This week so far** (since ${ts(prev.at, 'f')})\n\n` + sections.join('\n\n');
+}
+
 // ---------- Scheduler (one cron, every minute) ----------
 
 async function tick(env, when) {
@@ -739,6 +797,8 @@ async function tick(env, when) {
   if (min % 30 === 0) jobs.push(safe('oc', ocAlerts(env)));
   const [dh, dm] = String(env.DAILY_AT || '17:07').split(':').map(Number);
   if (hour === dh && min === dm) jobs.push(safe('daily', dailyReport(env)));
+  const [wd, wh, wm] = String(env.MVP_AT || '1 17:12').split(/[ :]/).map(Number); // weekday (0=Sun) hour:min UTC
+  if (d.getUTCDay() === wd && hour === wh && min === wm) jobs.push(safe('mvp', weeklyMvp(env)));
   await Promise.all(jobs);
 }
 
@@ -781,4 +841,4 @@ export default {
 };
 
 // Exported for tests
-export const _test = { tick, chainWatch, warWatch, newsWatch, memberWatch, BONUS, parseAmount, COMMAND_DEFS, ocIssues, ocSummary, inactiveReport, notInOcReport, chunks, ocAlerts, dailyReport };
+export const _test = { weeklyMvp, mvpBoard, tick, chainWatch, warWatch, newsWatch, memberWatch, BONUS, parseAmount, COMMAND_DEFS, ocIssues, ocSummary, inactiveReport, notInOcReport, chunks, ocAlerts, dailyReport };

@@ -12,6 +12,8 @@ FACTION_ID = "56879"
 INACTIVE_DAYS = "3"
 MIN_CPR = "70"
 DAILY_AT = "17:07"
+# Weekly MVP post in #general: weekday (0=Sun, 1=Mon) and UTC time
+MVP_AT = "1 17:12"
 SET_NICKNAMES = "true"
 # Public key is not secret (Developer Portal > General Information)
 DISCORD_PUBLIC_KEY = "38abab5c3dd3af18d86ecd80c48d6a4d8b183596f4e96a33270620ed01e34732"

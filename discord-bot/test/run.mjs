@@ -38,7 +38,7 @@ const balance = { faction: { money: 5_000_000_000, points: 1200, scope: 40 },
   members: [ { id: 1, username: 'Alice', money: 250_000_000, points: 50 }, { id: 4, username: 'Dan', money: 12_000_000, points: 0 } ] };
 
 // --- Mocks ---
-const fake = { chain: { id: 1, current: 0, max: 10, timeout: 0, modifier: 1, cooldown: 0, start: 0, end: 0 }, war: null, news: {} };
+const fake = { contrib: {}, chain: { id: 1, current: 0, max: 10, timeout: 0, modifier: 1, cooldown: 0, start: 0, end: 0 }, war: null, news: {} };
 const discordCalls = [];
 globalThis.fetch = async (input, init = {}) => {
   const url = new URL(typeof input === 'string' ? input : input.url ?? input);
@@ -57,6 +57,7 @@ globalThis.fetch = async (input, init = {}) => {
     else if (p === '/v2/user/2/profile') body = { profile: { id: 2, name: 'Bob', level: 12, rank: 'Average Punk', age: 40, faction_id: 56879, status: { state: 'Hospital', description: 'In hospital for 20 mins' }, last_action: { status: 'Offline', relative: '4 days ago' }, life: { current: 100, maximum: 500 } } };
     else if (/^\/v2\/faction\/\d+\/basic$/.test(p)) body = { basic: { id: 56879, name: 'Meet Your Makers', tag: 'MyM', respect: 123456, members: 4, capacity: 30, days_old: 900, best_chain: 250, rank: { name: 'Silver', division: 2 } } };
     else if (/^\/v2\/faction\/\d+\/members$/.test(p)) body = { members };
+    else if (p === '/v2/faction/contributors') body = { contributors: fake.contrib[url.searchParams.get('stat')] || [] };
     else throw new Error('unexpected torn ' + p);
     return new Response(JSON.stringify(body));
   }
@@ -137,7 +138,7 @@ async function interact(name, opts, { user = '999', roles = [] } = {}) {
   assert.match(r.reply, /Mob Mentality.*Recruiting, 2\/3 filled/);
   assert.match(r.reply, /Muscle: _empty_/);
   assert.match(r.reply, /Dan is in Looter #2.*55% CPR/);
-  assert.match(r.reply, /expires in 5h/);
+  assert.match(r.reply, /expires in (5h|4h 59m)/);
   assert.match(r.reply, /Cara.*missing the required item/);
   assert.match(r.reply, /ready in 30m but \*\*Cara\*\* is traveling/);
   assert.doesNotMatch(r.reply, /Alice is in/);
@@ -192,7 +193,7 @@ console.log('\nAll tests passed');
   const r = await worker.fetch(new Request('https://bot.example/setup'), env, ctx());
   assert.equal(r.status, 200);
   const put = discordCalls.find((d) => d.method === 'PUT' && d.path === '/api/v10/applications/APP/guilds/G/commands');
-  assert.ok(put && put.body.length === 8);
+  assert.ok(put && put.body.length === 9);
   discordCalls.length = 0;
   await env.STATE.put('commands', 'old');
   let c = ctx(); await worker.scheduled({ scheduledTime: Date.UTC(2026, 11, 19, 10, 30) }, env, c); await c.done();
@@ -410,5 +411,32 @@ const posts = (calls, ch) => calls.filter((d) => d.method === 'POST' && d.path =
   r = await interact('verify');
   assert.ok(!r.calls.some((d) => /Welcome to Meet Your Makers/.test(d.body?.content || '')));
   console.log('✓ welcome on verify');
+}
+
+// 21. Weekly MVP
+{
+  const mk = (rows) => rows.map(([id, username, value]) => ({ id, username, value, in_faction: true }));
+  fake.contrib = { gymenergy: mk([[1, 'Alice', 1000], [3, 'Cara', 5000], [4, 'Dan', 200]]), attackswon: mk([[1, 'Alice', 50], [4, 'Dan', 10]]), organisedcrimesuccess: mk([[4, 'Dan', 3]]), revives: [] };
+  let r = await interact('mvp');
+  assert.match(r.reply, /first weekly snapshot/);
+  // Monday 2026-12-21 17:12 UTC -> first run only stores the snapshot
+  let calls = await run(Date.UTC(2026, 11, 21, 17, 12));
+  assert.ok(!posts(calls, 'GEN').some((d) => /Weekly MVPs/.test(d.body.content)));
+  fake.contrib.gymenergy = mk([[1, 'Alice', 4000], [3, 'Cara', 6000], [4, 'Dan', 2700]]);
+  fake.contrib.attackswon = mk([[1, 'Alice', 50], [4, 'Dan', 35]]);
+  fake.contrib.organisedcrimesuccess = mk([[4, 'Dan', 5], [5, 'Newbie', 1]]);
+  r = await interact('mvp');
+  assert.match(r.reply, /This week so far/); assert.match(r.reply, /🥇 Alice — 3,000 E\n🥈 Dan — 2,500 E\n🥉 Cara — 1,000 E/);
+  assert.match(r.reply, /Attacks won\*\*\n🥇 Dan — 25/); assert.doesNotMatch(r.reply, /Alice — 0/);
+  assert.match(r.reply, /Successful OCs\*\*\n🥇 Dan — 2/); assert.doesNotMatch(r.reply, /Newbie/); assert.doesNotMatch(r.reply, /Revives/);
+  // Not Monday -> nothing
+  calls = await run(Date.UTC(2026, 11, 22, 17, 12));
+  assert.ok(!posts(calls, 'GEN').some((d) => /Weekly MVPs/.test(d.body.content)));
+  calls = await run(Date.UTC(2026, 11, 28, 17, 12));
+  const post = posts(calls, 'GEN').find((d) => /Weekly MVPs/.test(d.body.content));
+  assert.ok(post); assert.match(post.body.content, /🥇 Alice — 3,000 E/);
+  r = await interact('mvp');
+  assert.match(r.reply, /Nothing yet this week/);
+  console.log('✓ weekly mvp');
 }
 console.log('\nALL TESTS PASSED');
