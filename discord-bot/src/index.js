@@ -419,14 +419,25 @@ async function ocAlerts(env) {
     fresh.push(i.text);
     await env.STATE.put(k, '1', { expirationTtl: 12 * 3600 });
   }
-  if (fresh.length) await sendToChannel(env, env.ALERT_CHANNEL_ID, '⚠️ **OC alerts**\n' + fresh.join('\n'));
+  if (fresh.length) await sendToChannel(env, env.OC_CHANNEL_ID || env.ALERT_CHANNEL_ID, '⚠️ **OC alerts**\n' + fresh.join('\n'));
   return fresh.length;
 }
 
 // Daily: inactive members + members not in an OC, and removes the member role from people who left.
 async function dailyReport(env) {
   const members = await getMembers(env);
-  await sendToChannel(env, env.ALERT_CHANNEL_ID, '📋 **Daily MyM report**\n' + inactiveReport(env, members) + '\n\n' + notInOcReport(members));
+  if (env.GENERAL_CHANNEL_ID) {
+    // Members see only the OC reminder; the inactive list stays with the Council.
+    await sendToChannel(env, env.INACTIVE_CHANNEL_ID || env.ALERT_CHANNEL_ID, '📋 **Daily MyM report**\n' + inactiveReport(env, members));
+    const notIn = members.filter((m) => m.is_in_oc === false && m.status?.state !== 'Fallen');
+    if (notIn.length) {
+      await sendToChannel(env, env.GENERAL_CHANNEL_ID,
+        `🕵️ **Daily OC reminder**\nThese members aren't in an OC yet: ${notIn.map((m) => m.name).join(', ')}\n` +
+        'Join one in the faction Crimes tab (70%+ CPR). Every OC pays! 🔥');
+    }
+  } else {
+    await sendToChannel(env, env.ALERT_CHANNEL_ID, '📋 **Daily MyM report**\n' + inactiveReport(env, members) + '\n\n' + notInOcReport(members));
+  }
 
   if (!env.MEMBER_ROLE_ID) return;
   const inFaction = new Set(members.map((m) => String(m.id)));

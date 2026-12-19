@@ -249,4 +249,23 @@ console.log('\nAll tests passed');
   assert.ok(b.calls.some((c) => /was denied/.test(c.body?.content || '')));
   console.log('✓ withdrawals');
 }
-console.log('All tests passed (incl. setup + withdrawals)');
+
+// 13. Channel split: OC alerts -> OC channel, reminder -> general, inactive -> alert channel
+{
+  env.OC_CHANNEL_ID = 'OCCH'; env.GENERAL_CHANNEL_ID = 'GEN'; env.INACTIVE_CHANNEL_ID = 'INACT';
+  for (const k of [...env.STATE.m.keys()]) if (k.startsWith('alert:')) env.STATE.m.delete(k);
+  discordCalls.length = 0;
+  let c = ctx(); await worker.scheduled({ cron: '*/30 * * * *' }, env, c); await c.done();
+  assert.ok(discordCalls.some((d) => d.path === '/api/v10/channels/OCCH/messages' && /OC alerts/.test(d.body.content)));
+  assert.ok(!discordCalls.some((d) => d.path === '/api/v10/channels/CH/messages'));
+  discordCalls.length = 0;
+  c = ctx(); await worker.scheduled({ cron: '7 17 * * *' }, env, c); await c.done();
+  const gen = discordCalls.find((d) => d.path === '/api/v10/channels/GEN/messages');
+  assert.match(gen.body.content, /Daily OC reminder.*Bob/s);
+  assert.doesNotMatch(gen.body.content, /inactive/i);
+  const council = discordCalls.find((d) => d.path === '/api/v10/channels/INACT/messages');
+  assert.match(council.body.content, /Inactive for 3\+ days.*Bob/s);
+  assert.doesNotMatch(council.body.content, /Not in an OC/);
+  console.log('✓ channel split');
+}
+console.log('All tests passed (incl. setup + withdrawals + channels)');
