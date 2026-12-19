@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.70
+// @version      1.7.71
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3452,7 +3452,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.70', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.71', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -4098,25 +4098,26 @@
         info.style.marginLeft = '4px'; bt.style.marginLeft = '0';
         wrap.appendChild(bt); wrap.appendChild(info);
         var lk = null, lkKey = name.toLowerCase();
-        var lkOn = function () { var m = gmGet('item-lock', {}) || {}; return !!m[lkKey]; };
-        var lkPaint = function () { var on = ui.ilk && lkOn(); lk.textContent = on ? '🔒' : '🔓'; lk.style.background = on ? '#b91c1c' : '#475569'; bt.style.opacity = on ? '0.4' : ''; lk.title = on ? T('Kilitli: listelenemez. Açmak için tıkla', 'Locked: cannot be listed. Click to unlock') : T('Bu ürünü yanlışlıkla satmamak için kilitle', 'Lock this item so it is not sold by mistake'); };
-        if (ui.ilk) {
+        var lkOn = function () { var m = gmGet('item-lock', {}) || {}; return !!(m[lkKey] || ilkNameLocked(lkKey)); };
+        var lkPaint = function () { var on = (ui.ilk || ui.ilki) && lkOn(); lk.textContent = on ? '🔒' : '🔓'; lk.style.background = on ? '#b91c1c' : '#475569'; bt.style.opacity = on ? '0.4' : ''; lk.title = on ? T('Kilitli: listelenemez. Açmak için tıkla', 'Locked: cannot be listed. Click to unlock') : T('Bu ürünü yanlışlıkla satmamak için kilitle', 'Lock this item so it is not sold by mistake'); };
+        if ((ui.ilk || ui.ilki)) {
           lk = document.createElement('button'); lk.type = 'button'; lk.className = 'th-lock'; mfBtnCss(lk, '#475569'); lk.style.marginLeft = '4px';
           wrap.appendChild(lk); lkPaint();
           lk.addEventListener('click', function (ev) {
             ev.preventDefault(); ev.stopPropagation();
-            var m = gmGet('item-lock', {}) || {}; if (m[lkKey]) delete m[lkKey]; else m[lkKey] = 1;
+            var m = gmGet('item-lock', {}) || {};
+            if (lkOn()) { delete m[lkKey]; var m2 = gmGet('item-lock2', {}) || {}; Object.keys(m2).forEach(function (x) { if (m2[x] === lkKey) delete m2[x]; }); gmSet('item-lock2', m2); } else m[lkKey] = 1;
             gmSet('item-lock', m); lkPaint();
-            if (m[lkKey] && qty && qty.value) { qty.value = ''; ['input', 'keyup', 'change'].forEach(function (n) { qty.dispatchEvent(new Event(n, { bubbles: true })); }); }
+            if (lkOn() && qty && qty.value) { qty.value = ''; ['input', 'keyup', 'change'].forEach(function (n) { qty.dispatchEvent(new Event(n, { bubbles: true })); }); }
           });
           if (qty) qty.addEventListener('input', function () {
-            if (ui.ilk && lkOn() && qty.value) { qty.value = ''; toast(name, T('Bu ürün kilitli, listelenemez.', 'This item is locked and cannot be listed.'), 4000); ['input', 'keyup', 'change'].forEach(function (n) { qty.dispatchEvent(new Event(n, { bubbles: true })); }); }
+            if ((ui.ilk || ui.ilki) && lkOn() && qty.value) { qty.value = ''; toast(name, T('Bu ürün kilitli, listelenemez.', 'This item is locked and cannot be listed.'), 4000); ['input', 'keyup', 'change'].forEach(function (n) { qty.dispatchEvent(new Event(n, { bubbles: true })); }); }
           }, true);
         }
         document.body.appendChild(wrap);
         mfRecs.push({ inp: inp, wrap: wrap });
         var run = async function (pick) {
-          if (ui.ilk && lkOn()) { toast(name, T('Bu ürün kilitli.', 'This item is locked.'), 4000); return null; }
+          if ((ui.ilk || ui.ilki) && lkOn()) { toast(name, T('Bu ürün kilitli.', 'This item is locked.'), 4000); return null; }
           var old = bt.textContent; bt.textContent = '…';
           try { var r = await mfFill(inp, qty, name, pick); bt.textContent = old; if (r.note) toast(name, r.note, 12000, r.uniq ? { label: T('Bir daha gösterme', "Don't show again"), fn: function () { ui.mfWarn = false; saveUi(); applyUi(); } } : null); return r; }
           catch (e) { bt.textContent = old; toast(name, (e && e.message) || T('Doldurulamadı', 'Could not fill'), 8000); return null; }
@@ -4149,6 +4150,9 @@
   }
   /* Items page lock: a locked item cannot be sold, sent or trashed by accident (the lock only blocks; you still do everything yourself) */
   var ilkLast = '';
+  function ilkName(li) { var t = li.querySelector('.thumbnail-wrap'); return String((t && t.getAttribute('aria-label')) || '').trim().toLowerCase(); }
+  function ilkIsLocked(li) { var m = gmGet('item-lock2', {}) || {}, n = ilkName(li), mk = gmGet('item-lock', {}) || {}; return !!(m[ilkKey(li)] || (n && mk[n])); }
+  function ilkNameLocked(n) { var m = gmGet('item-lock2', {}) || {}; return Object.keys(m).some(function (k) { return m[k] === n; }); }
   function ilkKey(li) { var a = li.getAttribute('data-armoryid'); return a ? 'a' + a : 'i' + li.getAttribute('data-item'); }
   function ilkTick() {
     var on = ui.ilki && /\/item\.php/i.test(location.pathname), i, lis = on ? document.querySelectorAll('li[data-item][data-category]') : [], m = on ? (gmGet('item-lock2', {}) || {}) : {};
@@ -4156,7 +4160,7 @@
     ilkLast = '1';
     if (!document.getElementById('th-ilk-css')) { var st = document.createElement('style'); st.id = 'th-ilk-css'; st.textContent = 'li[data-th-lk="1"] .option-sell,li[data-th-lk="1"] .option-send,li[data-th-lk="1"] .option-delete{opacity:.25!important;pointer-events:none!important}'; (document.head || document.documentElement).appendChild(st); }
     for (i = 0; i < lis.length; i++) {
-      var li = lis[i], k = ilkKey(li), lk = li.querySelector(':scope > .th-ilk'), on2 = !!m[k];
+      var li = lis[i], k = ilkKey(li), lk = li.querySelector(':scope > .th-ilk'), on2 = ilkIsLocked(li);
       if (!lk) {
         lk = document.createElement('button'); lk.type = 'button'; lk.className = 'th-ilk';
         lk.style.cssText = 'position:absolute;left:2px;top:2px;z-index:30;border:0;border-radius:5px;padding:0 4px;font:13px/1.5 Arial,sans-serif;cursor:pointer;color:#fff';
@@ -4175,11 +4179,13 @@
     var lb = ev.target.closest('.th-ilk');
     if (lb) {
       var li0 = lb.closest('li[data-item][data-category]'); if (!li0) return; ev.preventDefault(); ev.stopPropagation();
-      var m0 = gmGet('item-lock2', {}) || {}, k0 = ilkKey(li0); if (m0[k0]) delete m0[k0]; else m0[k0] = 1; gmSet('item-lock2', m0); ilkTick(); return;
+      var m0 = gmGet('item-lock2', {}) || {}, k0 = ilkKey(li0), n0 = ilkName(li0), mk0 = gmGet('item-lock', {}) || {};
+      if (ilkIsLocked(li0)) { delete m0[k0]; if (n0 && mk0[n0]) { delete mk0[n0]; gmSet('item-lock', mk0); } } else m0[k0] = n0 || 1;
+      gmSet('item-lock2', m0); ilkTick(); return;
     }
     var bt = ev.target.closest('.option-sell, .option-send, .option-delete, .option-donate-faction'); if (!bt) return;
     var li1 = bt.closest('li[data-item][data-category]'); if (!li1) return;
-    var m1 = gmGet('item-lock2', {}) || {}; if (!m1[ilkKey(li1)]) return;
+    if (!ilkIsLocked(li1)) return;
     ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
     toast(T('Kilitli eşya', 'Locked item'), T('Bu eşya kilitli; satılamaz, gönderilemez, çöpe atılamaz. Önce kilidi aç.', 'This item is locked and cannot be sold, sent or trashed. Unlock it first.'), 4000);
   }, true);
@@ -8150,7 +8156,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.70';
+  var TH_VER = '1.7.71';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
