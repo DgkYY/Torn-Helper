@@ -255,6 +255,7 @@ async function cmdVerify(env, interaction) {
     try { await discord(env, 'PATCH', `/guilds/${env.GUILD_ID}/members/${did}`, { nick: `${me.name} [${me.id}]`.slice(0, 32) }); }
     catch { /* server owner / higher role: ignore */ }
   }
+  if (await once(env, `welcomed:${me.id}`)) await dmUser(env, did, welcomeText(me.name));
   return `✅ Verified as **${me.name}** [${me.id}] — welcome to MyM! 🔥 ${notes.join(' ')}`.trim();
 }
 
@@ -284,8 +285,19 @@ const COMMAND_DEFS = [
     description: 'Ask the Council to pay out money from your faction balance',
     options: [{ type: 3, name: 'amount', description: 'e.g. 50m, 1.5b, 250000 or all', required: true }],
   },
+  {
+    name: 'request',
+    description: 'Ask the Council for an armory item',
+    options: [
+      { type: 3, name: 'item', description: 'Item name, e.g. Xanax, Blood Bag, First Aid Kit', required: true },
+      { type: 4, name: 'amount', description: 'How many (default 1)', required: false, min_value: 1, max_value: 100 },
+      { type: 3, name: 'reason', description: 'e.g. war, chain, OC', required: false },
+    ],
+  },
+  { name: 'player', description: 'Look up a Torn player', options: [{ type: 3, name: 'player', description: 'Torn ID (or name of a MyM member)', required: true }] },
+  { name: 'faction', description: 'Look up a faction (default: MyM)', options: [{ type: 3, name: 'id', description: 'Faction ID', required: false }] },
 ];
-const COMMANDS_VERSION = 'v2';
+const COMMANDS_VERSION = 'v3';
 
 async function registerCommands(env) {
   await discord(env, 'PUT', `/applications/${env.DISCORD_APP_ID}/guilds/${env.GUILD_ID}/commands`, COMMAND_DEFS);
@@ -392,8 +404,9 @@ async function handleWithdrawButton(env, interaction, ctx) {
   return json({ type: 7, data: { content: withdrawCard(req, line), components: [], allowed_mentions: { parse: [] } } });
 }
 
-const COMMANDS = { balance: cmdBalance, verify: cmdVerify, oc: cmdOc, inactive: cmdInactive, withdraw: cmdWithdraw };
-const EPHEMERAL = new Set(['balance', 'verify', 'inactive', 'withdraw']);
+const COMMANDS = { balance: cmdBalance, verify: cmdVerify, oc: cmdOc, inactive: cmdInactive, withdraw: cmdWithdraw,
+  request: (env, i) => cmdRequest(env, i), player: (env, i) => cmdPlayer(env, i), faction: (env, i) => cmdFaction(env, i) };
+const EPHEMERAL = new Set(['balance', 'verify', 'inactive', 'withdraw', 'request']);
 
 async function runCommand(env, interaction) {
   const name = interaction.data.name;
@@ -455,6 +468,280 @@ async function dailyReport(env) {
   } while (cursor);
 }
 
+// ---------- Faction feeds: war room, chain, armory log, members ----------
+
+const ts = (t, style = 'R') => `<t:${t}:${style}>`;
+const BONUS = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000];
+const once = async (env, key, ttl) => {
+  if (await env.STATE.get(key)) return false;
+  await env.STATE.put(key, '1', ttl ? { expirationTtl: ttl } : undefined);
+  return true;
+};
+const rolePing = (id) => (id ? `<@&${id}> ` : '');
+const pingAllowed = (id) => ({ roles: id ? [id] : [] });
+
+async function postPing(env, channelId, roleId, text) {
+  if (!channelId) return;
+  await discord(env, 'POST', `/channels/${channelId}/messages`, { content: rolePing(roleId) + text, allowed_mentions: pingAllowed(roleId) });
+}
+
+// Seconds left on the chain timer (the API may give seconds or a timestamp).
+const chainLeft = (c) => (c.timeout > 1e9 ? c.timeout - nowSec() : c.timeout);
+
+// Every minute: warn when the chain timer is low, and before bonus hits.
+async function chainWatch(env) {
+  if (!env.CHAIN_CHANNEL_ID) return null;
+  const { chain } = await torn(env, '/faction/chain');
+  if (!chain || chain.current < 10 || chain.timeout <= 0) return chain;
+  const left = chainLeft(chain);
+  const warnAt = Number(env.CHAIN_WARN_SECONDS || 90);
+  if (left > 0 && left <= warnAt && await once(env, `chain:low:${chain.start}:${chain.current}`, 600)) {
+    await postPing(env, env.CHAIN_CHANNEL_ID, env.CHAIN_PING_ROLE_ID || env.MEMBER_ROLE_ID,
+      `🚨 **Chain at ${num(chain.current)} — only ${left}s left!** Someone hit now to keep it alive!`);
+  }
+  const next = BONUS.find((b) => b > chain.current);
+  if (next && next - chain.current <= 5 && await once(env, `chain:bonus:${chain.start}:${next}`, 6 * 3600)) {
+    await postPing(env, env.CHAIN_CHANNEL_ID, null,
+      `🛑 **Chain at ${num(chain.current)}/${num(next)} — HOLD!** Hit #${num(next)} is a bonus hit. Only the member the Council picks takes it.`);
+  }
+  return chain;
+}
+
+// Every 5 minutes: ranked war announcements, reminder, start, hourly score and result.
+async function warWatch(env) {
+  if (!env.WAR_CHANNEL_ID) return;
+  const { wars } = await torn(env, '/faction/wars');
+  const w = wars?.ranked;
+  if (!w) return;
+  const fid = Number(cfg(env).factionId);
+  const us = w.factions.find((f) => f.id === fid) || w.factions[0];
+  const them = w.factions.find((f) => f.id !== us.id) || {};
+  const t = nowSec();
+  const ping = env.WAR_PING_ROLE_ID || env.MEMBER_ROLE_ID;
+  const vs = `**${them.name}** [${them.id}]`;
+
+  if (w.winner || (w.end && w.end <= t)) {
+    if (await once(env, `war:end:${w.war_id}`)) {
+      const won = w.winner === us.id;
+      await postPing(env, env.WAR_CHANNEL_ID, null,
+        `${won ? '🏆 **WE WON!**' : '💀 **War lost.**'} vs ${vs}\nFinal score: **${num(us.score)}** – ${num(them.score)}\n${won ? 'Great job everyone, rewards are coming! 🔥' : 'Heads up, we go again next week. 🔥'}`);
+    }
+    return;
+  }
+  if (await once(env, `war:new:${w.war_id}`)) {
+    await postPing(env, env.WAR_CHANNEL_ID, ping,
+      `⚔️ **Ranked war matched!** We fight ${vs}\nStarts ${ts(w.start, 'F')} (${ts(w.start)})\nStart stacking energy and check the War Guide! 🔥`);
+  }
+  if (w.start > t && w.start - t <= 3600 && await once(env, `war:soon:${w.war_id}`)) {
+    await postPing(env, env.WAR_CHANNEL_ID, ping, `⏰ **War starts ${ts(w.start)}!** vs ${vs}\nGet online, gear up, full energy. Don't be flying when it starts!`);
+  }
+  if (w.start <= t) {
+    if (await once(env, `war:start:${w.war_id}`)) {
+      await postPing(env, env.WAR_CHANNEL_ID, ping, `🔥 **THE WAR HAS STARTED!** vs ${vs}\nTarget: **${num(w.target)}** lead. Hit hard, hospitalize, never mug!`);
+    }
+    const hour = Math.floor((t - w.start) / 3600);
+    if (hour >= 1 && await once(env, `war:hour:${w.war_id}:${hour}`, 2 * DAY)) {
+      const lead = us.score - them.score;
+      await postPing(env, env.WAR_CHANNEL_ID, null,
+        `📊 **War score — hour ${hour}**\nMyM **${num(us.score)}** – ${num(them.score)} ${them.name}\nLead: **${lead >= 0 ? '+' : ''}${num(lead)}** / target ${num(w.target)} (${Math.max(0, Math.round((lead / w.target) * 100))}%)`);
+    }
+  }
+}
+
+const stripHtml = (s) => String(s).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+
+// Every 5 minutes: armory actions + chain results from faction news.
+async function newsWatch(env, chainActive) {
+  const logs = [];
+  for (const cat of ['armoryAction', 'armoryDeposit', 'chain']) {
+    const key = `news:last:${cat}`;
+    const last = Number(await env.STATE.get(key)) || 0;
+    if (!last) { await env.STATE.put(key, String(nowSec())); continue; } // first run: start from now
+    const { news = [] } = await torn(env, '/faction/news', { cat, from: String(last + 1), sort: 'ASC', striptags: 'true', limit: '100' });
+    if (!news.length) continue;
+    for (const n of news) logs.push({ cat, ...n, text: stripHtml(n.text) });
+    await env.STATE.put(key, String(Math.max(...news.map((n) => n.timestamp))));
+  }
+  const armory = logs.filter((l) => l.cat !== 'chain');
+  if (armory.length && env.ALERT_CHANNEL_ID) {
+    await sendToChannel(env, env.ALERT_CHANNEL_ID, '📦 **Armory log**\n' + armory.map((l) => `${ts(l.timestamp, 't')} ${l.text}`).join('\n'));
+  }
+  const xan = armory.filter((l) => l.cat === 'armoryAction' && /xanax/i.test(l.text) && /\b(used|took|loaned|filled)\b/i.test(l.text));
+  if (xan.length && !chainActive) {
+    await postPing(env, env.INACTIVE_CHANNEL_ID || env.ALERT_CHANNEL_ID, env.COUNCIL_ROLE_ID,
+      '⚠️ **Armory rule check:** Xanax was taken while there is no war or chain:\n' + xan.map((l) => `• ${l.text}`).join('\n'));
+  }
+  const chains = logs.filter((l) => l.cat === 'chain');
+  if (chains.length && env.CHAIN_CHANNEL_ID) {
+    await sendToChannel(env, env.CHAIN_CHANNEL_ID, chains.map((l) => `⛓️ ${l.text}`).join('\n'));
+  }
+  return logs.length;
+}
+
+async function warOrChainActive(env, chain) {
+  if (chain && chain.current >= 10 && chain.timeout > 0) return true;
+  try {
+    const w = (await torn(env, '/faction/wars')).wars?.ranked;
+    const t = nowSec();
+    return !!(w && w.start <= t && !w.winner && !(w.end && w.end <= t));
+  } catch { return false; }
+}
+
+const GUIDE_LINKS = [
+  'Level 1→15: https://raw.githubusercontent.com/DgkYY/Torn-Helper/main/assets/MyM_level_1-15_guide.png',
+  'Faction rules: https://raw.githubusercontent.com/DgkYY/Torn-Helper/main/assets/MyM_faction_rules.png',
+  'OCs: https://raw.githubusercontent.com/DgkYY/Torn-Helper/main/assets/MyM_oc_guide.png',
+  'Chains: https://raw.githubusercontent.com/DgkYY/Torn-Helper/main/assets/MyM_chain_guide.png',
+  'Ranked wars: https://raw.githubusercontent.com/DgkYY/Torn-Helper/main/assets/MyM_war_guide.png',
+];
+const welcomeText = (name) =>
+  `🔥 **Welcome to Meet Your Makers, ${name}!**\n\nHere are our guides, have a look when you have time:\n${GUIDE_LINKS.map((l) => '• ' + l).join('\n')}\n\nQuick start: log in every day, join an OC (70%+ CPR), and if you're under level 15, rush to 15 to unlock travel. Questions? Ask in #general or the Council. 🔥`;
+
+// Every 5 minutes: joins/leaves, welcome DMs and level-15 congratulations.
+async function memberWatch(env, members) {
+  const prevRaw = await env.STATE.get('members:snapshot');
+  const snap = Object.fromEntries(members.map((m) => [m.id, [m.name, m.level]]));
+  const changed = !prevRaw || JSON.stringify(snap) !== prevRaw;
+  if (!prevRaw) { await env.STATE.put('members:snapshot', JSON.stringify(snap)); return { joined: [], left: [], hit15: [] }; }
+  const prev = JSON.parse(prevRaw);
+  const joined = members.filter((m) => !prev[m.id]);
+  const left = Object.entries(prev).filter(([id]) => !snap[id]).map(([id, [name]]) => ({ id: Number(id), name }));
+  const hit15 = members.filter((m) => prev[m.id] && prev[m.id][1] < 15 && m.level >= 15);
+  const council = env.INACTIVE_CHANNEL_ID || env.ALERT_CHANNEL_ID;
+  const lines = [
+    ...joined.map((m) => `📥 **${m.name}** [${m.id}] joined MyM (level ${m.level})`),
+    ...left.map((m) => `📤 **${m.name}** [${m.id}] left MyM`),
+  ];
+  if (lines.length && council) await sendToChannel(env, council, lines.join('\n'));
+  for (const m of joined) {
+    const did = await env.LINKS.get(`t:${m.id}`);
+    if (did) await dmUser(env, did, welcomeText(m.name));
+  }
+  if (hit15.length && env.GENERAL_CHANNEL_ID) {
+    await sendToChannel(env, env.GENERAL_CHANNEL_ID, hit15.map((m) =>
+      `🎉 **${m.name}** just hit **level 15!** Travel is unlocked: time to fly and make money! ✈️🔥`).join('\n'));
+  }
+  if (changed) await env.STATE.put('members:snapshot', JSON.stringify(snap));
+  return { joined, left, hit15 };
+}
+
+// ---------- Armory item requests ----------
+
+function requestCard(r, extra = '') {
+  return [
+    `📦 **Armory request #${r.id}**`,
+    `Member: **${r.name}** [${r.tornId}] (<@${r.discordId}>)`,
+    `Item: **${r.amount}× ${r.item}**`,
+    r.reason ? `Reason: ${r.reason}` : '',
+    extra,
+  ].filter(Boolean).join('\n');
+}
+
+async function cmdRequest(env, interaction) {
+  const did = discordUserId(interaction);
+  const tornId = await env.LINKS.get(`d:${did}`);
+  if (!tornId) return 'Your Discord isn\'t linked yet. Run `/verify` first.';
+  const o = Object.fromEntries((interaction.data.options || []).map((x) => [x.name, x.value]));
+  const amount = Math.max(1, Math.min(100, Number(o.amount || 1)));
+  const item = String(o.item || '').slice(0, 60).trim();
+  if (!item) return 'Tell me which item you need.';
+  const members = await getMembers(env);
+  const me = members.find((m) => String(m.id) === String(tornId));
+  if (!me) return 'Only MyM members can request armory items.';
+  const id = String(Date.now()).slice(-6) + Math.floor(Math.random() * 10);
+  const r = { id, discordId: did, tornId: String(tornId), name: me.name, item, amount, reason: String(o.reason || '').slice(0, 200), status: 'pending' };
+  await discord(env, 'POST', `/channels/${env.ALERT_CHANNEL_ID}/messages`, {
+    content: rolePing(env.COUNCIL_ROLE_ID) + requestCard(r),
+    components: [{ type: 1, components: [
+      { type: 2, style: 3, label: 'Given', emoji: { name: '✅' }, custom_id: `rq:ok:${id}` },
+      { type: 2, style: 4, label: 'Deny', emoji: { name: '❌' }, custom_id: `rq:no:${id}` },
+    ] }],
+    allowed_mentions: pingAllowed(env.COUNCIL_ROLE_ID),
+  });
+  await env.STATE.put(`rq:${id}`, JSON.stringify(r), { expirationTtl: 30 * DAY });
+  return `📨 Request sent: **${amount}× ${item}**. You'll get a DM when the Council handles it.`;
+}
+
+async function handleRequestButton(env, interaction, ctx) {
+  const [, action, id] = interaction.data.custom_id.split(':');
+  if (!isCouncil(env, interaction)) return json({ type: 4, data: { content: 'Only the Council can handle armory requests.', flags: 64 } });
+  const raw = await env.STATE.get(`rq:${id}`);
+  if (!raw) return json({ type: 7, data: { content: '📦 This request has expired or was not found.', components: [] } });
+  const r = JSON.parse(raw);
+  if (r.status !== 'pending') return json({ type: 4, data: { content: `Already ${r.status} by ${r.by}.`, flags: 64 } });
+  r.by = interaction.member?.nick || interaction.member?.user?.global_name || interaction.member?.user?.username || 'Council';
+  r.status = action === 'ok' ? 'given' : 'denied';
+  await env.STATE.put(`rq:${id}`, JSON.stringify(r), { expirationTtl: 30 * DAY });
+  ctx.waitUntil(dmUser(env, r.discordId, r.status === 'given'
+    ? `✅ Your armory request (**${r.amount}× ${r.item}**) was approved by ${r.by}. Check your Torn inventory / faction armory loans!`
+    : `❌ Your armory request (**${r.amount}× ${r.item}**) was denied by ${r.by}. Ask the Council if you have questions.`));
+  return json({ type: 7, data: { content: requestCard(r, r.status === 'given' ? `✅ **Given** by ${r.by}` : `❌ **Denied** by ${r.by}`), components: [], allowed_mentions: { parse: [] } } });
+}
+
+// ---------- Lookup commands ----------
+
+const STATE_ICON = { Okay: '🟢', Hospital: '🏥', Jail: '🚔', Federal: '⛓️', Traveling: '✈️', Abroad: '🌍', Fallen: '🪦' };
+
+async function cmdPlayer(env, interaction) {
+  const q = String((interaction.data.options || []).find((o) => o.name === 'player')?.value || '').trim();
+  let id = /^\d+$/.test(q) ? q : null;
+  if (!id) {
+    const hit = (await getMembers(env)).find((m) => m.name.toLowerCase() === q.toLowerCase());
+    if (!hit) return 'Use a Torn **ID** (names only work for MyM members).';
+    id = String(hit.id);
+  }
+  const { profile: p } = await torn(env, `/user/${id}/profile`, { striptags: 'true' });
+  let fac = 'none';
+  if (p.faction_id) {
+    try { const { basic } = await torn(env, `/faction/${p.faction_id}/basic`); fac = `${basic.name} [${basic.tag}]`; } catch { fac = `#${p.faction_id}`; }
+  }
+  return [
+    `👤 **${p.name}** [${p.id}] — ${profile(p.id)}`,
+    `Level **${p.level}** · ${p.rank} · ${num(p.age)} days old`,
+    `Faction: ${fac}`,
+    `Status: ${STATE_ICON[p.status?.state] || '•'} ${p.status?.description || p.status?.state}`,
+    `Last action: ${p.last_action?.relative} (${p.last_action?.status})`,
+    `Life: ${num(p.life?.current)}/${num(p.life?.maximum)}`,
+  ].join('\n');
+}
+
+async function cmdFaction(env, interaction) {
+  const q = String((interaction.data.options || []).find((o) => o.name === 'id')?.value || cfg(env).factionId).trim();
+  if (!/^\d+$/.test(q)) return 'Use a faction **ID** (the number in the faction link).';
+  const [{ basic: b }, { members = [] }] = await Promise.all([
+    torn(env, `/faction/${q}/basic`),
+    torn(env, `/faction/${q}/members`, { striptags: 'true' }),
+  ]);
+  const count = (fn) => members.filter(fn).length;
+  return [
+    `🏴 **${b.name}** [${b.tag}] — https://www.torn.com/factions.php?step=profile&ID=${b.id}`,
+    `Rank: **${b.rank?.name} ${b.rank?.division || ''}** · Respect: ${num(b.respect)} · Best chain: ${num(b.best_chain)}`,
+    `Members: **${b.members}/${b.capacity}** · ${b.days_old} days old`,
+    `🟢 Online ${count((m) => m.last_action?.status === 'Online')} · 🟡 Idle ${count((m) => m.last_action?.status === 'Idle')} · ⚫ Offline ${count((m) => m.last_action?.status === 'Offline')}`,
+    `🏥 Hospital ${count((m) => m.status?.state === 'Hospital')} · ✈️ Flying/abroad ${count((m) => ['Traveling', 'Abroad'].includes(m.status?.state))} · 🚔 Jail ${count((m) => ['Jail', 'Federal'].includes(m.status?.state))}`,
+  ].join('\n');
+}
+
+// ---------- Scheduler (one cron, every minute) ----------
+
+async function tick(env, when) {
+  const d = new Date(when);
+  const min = d.getUTCMinutes();
+  const hour = d.getUTCHours();
+  const safe = (name, p) => p.catch((e) => console.error(name, e));
+  const chain = await safe('chain', chainWatch(env));
+  const jobs = [safe('commands', ensureCommands(env))];
+  if (min % 5 === 0) {
+    jobs.push(safe('war', warWatch(env)));
+    jobs.push(safe('news', (async () => newsWatch(env, await warOrChainActive(env, chain)))()));
+    jobs.push(safe('members', (async () => memberWatch(env, await getMembers(env)))()));
+  }
+  if (min % 30 === 0) jobs.push(safe('oc', ocAlerts(env)));
+  const [dh, dm] = String(env.DAILY_AT || '17:07').split(':').map(Number);
+  if (hour === dh && min === dm) jobs.push(safe('daily', dailyReport(env)));
+  await Promise.all(jobs);
+}
+
 // ---------- Worker entry ----------
 
 export default {
@@ -482,15 +769,16 @@ export default {
     if (interaction.type === 3 && String(interaction.data?.custom_id || '').startsWith('wd:')) {
       return handleWithdrawButton(env, interaction, ctx);
     }
+    if (interaction.type === 3 && String(interaction.data?.custom_id || '').startsWith('rq:')) {
+      return handleRequestButton(env, interaction, ctx);
+    }
     return json({ type: 4, data: { content: 'Unknown command.', flags: 64 } });
   },
 
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(ensureCommands(env).catch((e) => console.error('commands', e)));
-    if (event.cron === env.DAILY_CRON) ctx.waitUntil(dailyReport(env));
-    else ctx.waitUntil(ocAlerts(env));
+    ctx.waitUntil(tick(env, event.scheduledTime || Date.now()));
   },
 };
 
 // Exported for tests
-export const _test = { parseAmount, COMMAND_DEFS, ocIssues, ocSummary, inactiveReport, notInOcReport, chunks, ocAlerts, dailyReport };
+export const _test = { tick, chainWatch, warWatch, newsWatch, memberWatch, BONUS, parseAmount, COMMAND_DEFS, ocIssues, ocSummary, inactiveReport, notInOcReport, chunks, ocAlerts, dailyReport };

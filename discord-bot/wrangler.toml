@@ -2,15 +2,16 @@ name = "mym-bot"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 
-# Every 30 minutes: OC alerts. Every day at 17:07 UTC: inactive / not-in-OC report.
+# One cron every minute. Inside: chain watch every minute, war/news/members every 5 min,
+# OC alerts every 30 min, daily report at DAILY_AT (UTC).
 [triggers]
-crons = ["*/30 * * * *", "7 17 * * *"]
+crons = ["* * * * *"]
 
 [vars]
 FACTION_ID = "56879"
 INACTIVE_DAYS = "3"
 MIN_CPR = "70"
-DAILY_CRON = "7 17 * * *"
+DAILY_AT = "17:07"
 SET_NICKNAMES = "true"
 # Public key is not secret (Developer Portal > General Information)
 DISCORD_PUBLIC_KEY = "38abab5c3dd3af18d86ecd80c48d6a4d8b183596f4e96a33270620ed01e34732"
@@ -23,6 +24,10 @@ MEMBER_ROLE_ID = "1583276558313980054"
 OC_CHANNEL_ID = "1583275433053659326"
 GENERAL_CHANNEL_ID = "1583275067671056495"
 INACTIVE_CHANNEL_ID = "1583832272912646255"
+# Fill these in to turn on the war room and chain alerts:
+WAR_CHANNEL_ID = ""
+CHAIN_CHANNEL_ID = ""
+CHAIN_WARN_SECONDS = "90"
 
 # Secrets (never put these in this file). Set them with:
 #   npx wrangler secret put DISCORD_TOKEN
