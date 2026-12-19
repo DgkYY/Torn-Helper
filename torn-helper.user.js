@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.62
+// @version      1.7.63
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -2223,7 +2223,7 @@
     applyWarCfg();
     loadFac();
     bindFac();
-    dcInit();
+    dcInit(); payBind();
     bindFac2();
     bindTrv();
     bindBackup();
@@ -2345,7 +2345,7 @@
   var fac = { fid: '', war: '', rate: 0, min: 0, rows: {}, paid: {} };
   var facArm = null;
   function loadFac() {
-    try { var r = LS.getItem(FAC_LS); if (r) { var o = JSON.parse(r); fac.fid = o.fid || ''; fac.war = o.war || ''; fac.rate = o.rate || 0; fac.min = o.min || 0; fac.rows = o.rows || {}; fac.paid = o.paid || {}; } } catch (e) {}
+    try { var r = LS.getItem(FAC_LS); if (r) { var o = JSON.parse(r); fac.fid = o.fid || ''; fac.war = o.war || ''; fac.rate = o.rate || 0; fac.min = o.min || 0; fac.rows = o.rows || {}; fac.paid = o.paid || {}; fac.rew = o.rew || null; fac.rewNone = !!o.rewNone; } } catch (e) {}
     $('f-fid').value = fac.fid; $('f-war').value = fac.war; $('f-rate').value = fac.rate || ''; $('f-min').value = fac.min || 0;
   }
   function saveFac() { lsSet(FAC_LS, JSON.stringify(fac)); }
@@ -2386,6 +2386,7 @@
       var list = facExtract(j, fid);
       if (!list || !list.length) { showRaw(j); throw new Error('Rapor geldi ama vuruş sayılarını bulamadım. Hata ayıklama kutusundaki yanıtı bana gönder, düzelteyim. Şimdilik elle yapıştırabilirsin.'); }
       fac.fid = fid; fac.war = war;
+      var rw0 = warRewards(j, fid); fac.rew = rw0 && (rw0.items.length || rw0.money) ? rw0 : null; fac.rewNone = !fac.rew;
       list.forEach(function (m) {
         var key = m.id || ('n:' + m.name);
         var old = fac.rows[key] || {};
@@ -2393,6 +2394,7 @@
       });
       saveFac(); renderFac();
       say('f-msg', list.length + ' üye alındı.', false);
+      payWarPrice().then(function () { payWarRender(); payWarApply(false); });
     } catch (e) {
       say('f-msg', e.message || 'Alınamadı.', true);
     }
@@ -2421,7 +2423,7 @@
     $('f-empty').hidden = keys.length > 0;
     $('f-list').innerHTML = keys.map(function (k) {
       var r = fac.rows[k], paid = !!fac.paid[k];
-      var link = r.id ? '<a class="link" href="' + esc(profUrl(r.id)) + '" target="_blank" rel="noopener noreferrer">Ödeme sayfası</a>' : '';
+      var link = r.id ? '<a class="link" data-pay="war-send" href="' + esc(profUrl(r.id)) + '" target="_blank" rel="noopener noreferrer">' + TT('Gönder', 'Send') + '</a>' : '';
       return '<div class="payrow' + (paid ? ' done' : '') + '" data-k="' + esc(k) + '">' +
         '<div class="who"><span class="name">' + esc(r.name || ('#' + r.id)) + '</span>' + (r.id ? '<span class="uid">#' + esc(r.id) + '</span>' : '') + (r.skip ? '<span class="chip">Hariç</span>' : '') + '</div>' +
         '<input type="text" class="mono" inputmode="numeric" data-f="hits" value="' + esc(r.hits) + '" aria-label="Vuruş">' +
@@ -2432,6 +2434,7 @@
         '<button type="button" class="link" data-fa="skip">' + (r.skip ? 'Dahil et' : 'Hariç') + '</button>' +
         '<button type="button" class="link danger' + (facArm === k ? ' armed' : '') + '" data-fa="del">' + (facArm === k ? 'Emin misin? Sil' : 'Sil') + '</button></div></div>';
     }).join('');
+    payWarRender();
   }
   function copyText(t) {
     try { if (typeof GM_setClipboard === 'function') { GM_setClipboard(t); return Promise.resolve(true); } } catch (e) {}
@@ -2595,6 +2598,218 @@
     document.addEventListener('th-lang', function () { try { dcRender(); } catch (e) {} });
   }
 
+  /* ---------- Payments: OC reward split + war reward split, faction share, payment detection ---------- */
+  var PAY_LS = 'torn-pay-v1';
+  var pay = { ocPct: 20, warPct: 30, oc: {}, war: { sent: {}, paid: {} }, manual: '' };
+  var payVal = { oc: {}, war: null }, payBusy = false;
+  function payLoad() {
+    try {
+      var o = JSON.parse(LS.getItem(PAY_LS) || '{}');
+      if (isFinite(Number(o.ocPct)) && o.ocPct !== '' && o.ocPct != null) pay.ocPct = Number(o.ocPct);
+      if (isFinite(Number(o.warPct)) && o.warPct !== '' && o.warPct != null) pay.warPct = Number(o.warPct);
+      pay.oc = o.oc || {}; pay.war = o.war || { sent: {} }; pay.war.sent = pay.war.sent || {}; pay.manual = o.manual || '';
+    } catch (e) {}
+  }
+  function paySave() { lsSet(PAY_LS, JSON.stringify(pay)); }
+  function payPct(v, d) { var n = parseFloat(String(v).replace(',', '.')); return isFinite(n) && n >= 0 && n <= 100 ? n : d; }
+  function payPriceItems(items) {
+    try { if (HOSTAPI && HOSTAPI.priceItems) return HOSTAPI.priceItems(items.map(function (i) { return { id: i.id, name: i.name }; })); } catch (e) {}
+    return Promise.resolve({});
+  }
+  /* Reward of a finished crime: money + items (ids), shape-tolerant */
+  function ocReward(c) {
+    var r = c.rewards || c.reward || (c.result && c.result.rewards) || null, money = 0, items = [];
+    if (r && typeof r === 'object') {
+      money = Number(r.money) || Number(r.cash) || 0;
+      var it = r.items;
+      if (it && !Array.isArray(it) && typeof it === 'object') it = Object.keys(it).map(function (k) { var v = it[k]; return v && typeof v === 'object' ? Object.assign({ id: k }, v) : { id: k, quantity: v }; });
+      (it || []).forEach(function (x) {
+        if (!x) return;
+        var id = String(x.id != null ? x.id : (x.item_id != null ? x.item_id : '')), q = Number(x.quantity != null ? x.quantity : (x.amount != null ? x.amount : 1)) || 1;
+        if (id) items.push({ id: id, name: x.name || '', q: q });
+      });
+    }
+    return { money: money, items: items, has: !!r };
+  }
+  function ocMembers(c) {
+    var seen = {}, out = [];
+    (c.slots || []).forEach(function (sl) { var u = slotUid(sl); if (u && !seen[u]) { seen[u] = 1; out.push(u); } });
+    return out;
+  }
+  function payWorth(rw, prices) {
+    var total = rw.money || 0, parts = [], miss = 0;
+    rw.items.forEach(function (it) {
+      var p = prices && (prices[it.id] || (it.name && prices[String(it.name).toLowerCase()])), v = p && p.p ? p.p * it.q : 0, nm = (p && p.name) || it.name || ('#' + it.id);
+      if (v) { total += v; parts.push(it.q + '× ' + nm + ' ≈ ' + money(v)); } else { miss++; parts.push(it.q + '× ' + nm + ' (' + TT('fiyat yok', 'no price') + ')'); }
+    });
+    return { total: total, parts: parts, miss: miss };
+  }
+  function payDone() { return (oc.done || []).slice(0, 8); }
+  async function payOcPrice() {
+    var list = payDone(), need = [];
+    list.forEach(function (c) { var id = String(c.id); if (!payVal.oc[id]) { var rw = ocReward(c); rw.items.forEach(function (i) { need.push(i); }); } });
+    if (need.length) {
+      var seen = {}, uniq = need.filter(function (i) { if (seen[i.id]) return false; seen[i.id] = 1; return true; });
+      var prices = await payPriceItems(uniq);
+      list.forEach(function (c) { var id = String(c.id); if (!payVal.oc[id]) payVal.oc[id] = payWorth(ocReward(c), prices); });
+    } else list.forEach(function (c) { var id = String(c.id); if (!payVal.oc[id]) payVal.oc[id] = payWorth(ocReward(c), {}); });
+  }
+  function payOcRender() {
+    var pane = root.querySelector('#view-fac .fpane[data-pane="oc"]'); if (!pane) return;
+    var box = pane.querySelector('.pay-oc');
+    if (!box) { box = document.createElement('div'); box.className = 'pay-oc'; var lst = $('oc-list'); lst.parentNode.insertBefore(box, lst); }
+    if (!oc.at) { box.innerHTML = ''; return; }
+    var list = payDone();
+    var h = '<section class="panel" style="margin-bottom:10px"><h2>' + TT('Biten OC\'ler ve ödeme dağıtımı', 'Finished OCs and payout split') + '</h2>' +
+      '<div class="row-form"><label class="field f-num"><span>' + TT('Faction payı (%)', 'Faction share (%)') + '</span><input id="pay-ocpct" class="mono" type="text" inputmode="decimal" autocomplete="off" value="' + esc(pay.ocPct) + '"></label></div>' +
+      '<p class="hint" style="margin-top:0">' + TT('Ödül değeri, Quick Market ile aynı Item Market en ucuz ilan fiyatından hesaplanır. Kalan tutar OC\'ye katılanlara eşit bölünür. Gönder tuşu seni Torn\'da üyenin profiline götürür; parayı sen gönderirsin, ödeme Torn kaydından algılanınca Discord kanalına yazılır.',
+        'Reward value uses the cheapest Item Market listing (the same number Quick Market shows). What is left is split equally between the members of that OC. The Send button takes you to the member\'s Torn profile and you send the money yourself; once the payment shows up in your Torn log it is posted to the Discord channel.') + '</p></section>';
+    if (!list.length) h += '<div class="fcard"><div class="frow dim">' + TT('Ödül bilgisi olan biten OC yok.', 'No finished OC with reward data.') + '</div></div>';
+    list.forEach(function (c) {
+      var id = String(c.id), rw = ocReward(c), val = payVal.oc[id], st = pay.oc[id] || {}, mem = ocMembers(c);
+      var when = c.executed_at ? new Date(c.executed_at * 1000).toLocaleString(loc()) : '';
+      h += '<div class="fcard" data-oc="' + esc(id) + '"><h3>' + esc(c.name || 'Crime') + ' <span class="chip ' + (/fail/i.test(c.status || '') ? 'warn' : 'ok') + '">' + esc(c.status || '') + '</span> <span class="dim" style="font-weight:400;font-size:12px">' + esc(when) + '</span></h3>';
+      if (!val) { h += '<div class="frow dim">' + TT('Ödül değeri hesaplanıyor…', 'Calculating reward value…') + '</div></div>'; return; }
+      var total = val.total, keep = Math.round(total * pay.ocPct / 100), dist = total - keep, n = mem.length, per = n ? Math.floor(dist / n) : 0;
+      h += '<div class="frow dim">' + TT('Ödül: ', 'Reward: ') + (rw.money ? money(rw.money) + (val.parts.length ? ' + ' : '') : '') + esc(val.parts.join(' + ')) + ' = <b>' + money(total) + '</b></div>' +
+        '<div class="frow dim">' + TT('Faction\'da kalan', 'Faction keeps') + ' ' + esc(pay.ocPct) + '% = ' + money(keep) + ' · ' + TT('Dağıtılacak', 'To distribute') + ' <b>' + money(dist) + '</b> · ' + n + ' × <b>' + money(per) + '</b>' + (val.miss ? ' · <span style="color:#fbbf24">' + TT('bazı ürünlerin fiyatı bulunamadı', 'some items have no price') + '</span>' : '') + '</div>';
+      mem.forEach(function (u) {
+        var paid = st.paid && st.paid[u], sent = st.sent && st.sent[u];
+        h += '<div class="frow" data-uid="' + esc(u) + '" data-per="' + per + '"><span class="nm">' + esc(memName(u)) + '</span><span class="dim mono">' + money(per) + '</span>' +
+          '<a class="link" data-pay="oc-send" href="' + esc(profUrl(u)) + '" target="_blank" rel="noopener noreferrer">' + TT('Gönder', 'Send') + '</a>' +
+          '<span class="chip ' + (paid ? 'ok' : sent ? 'warn' : '') + '">' + (paid ? TT('ödendi', 'paid') : sent ? TT('bekleniyor…', 'waiting…') : TT('bekliyor', 'pending')) + '</span></div>';
+      });
+      h += '</div>';
+    });
+    box.innerHTML = h;
+    var inp = $('pay-ocpct');
+    if (inp) inp.addEventListener('change', function () { pay.ocPct = payPct(inp.value, pay.ocPct); paySave(); payOcRender(); });
+  }
+  /* War rewards from the ranked war report */
+  function warRewards(j, fid) {
+    var best = null;
+    (function walk(o, d) {
+      if (!o || typeof o !== 'object' || d > 8) return;
+      if (!Array.isArray(o) && o.rewards && typeof o.rewards === 'object') {
+        var ok = fid && String(o.id) === String(fid);
+        if (ok || !best) best = { rw: o.rewards, mine: ok };
+        if (ok) return;
+      }
+      Object.keys(o).forEach(function (k) { if (!(best && best.mine)) walk(o[k], d + 1); });
+    })(j, 0);
+    if (!best) return null;
+    var r = best.rw, items = Array.isArray(r.items) ? r.items : (r.items && typeof r.items === 'object' ? Object.keys(r.items).map(function (k) { return Object.assign({ id: k }, r.items[k]); }) : []);
+    return { money: Number(r.money) || 0, respect: Number(r.respect) || 0, items: items.map(function (x) { return { id: String(x.id != null ? x.id : (x.item_id != null ? x.item_id : '')), name: x.name || '', q: Number(x.quantity != null ? x.quantity : (x.amount != null ? x.amount : 1)) || 1 }; }).filter(function (x) { return x.id || x.name; }) };
+  }
+  async function payWarPrice() {
+    if (!fac.rew) { payVal.war = null; return; }
+    var prices = fac.rew.items.length ? await payPriceItems(fac.rew.items) : {};
+    payVal.war = payWorth({ money: fac.rew.money, items: fac.rew.items }, prices);
+  }
+  function payWarTotal() { var m = parseHuman(pay.manual); return m ? { total: m, parts: [], miss: 0, manual: true } : payVal.war; }
+  function payWarApply(say_) {
+    var v = payWarTotal(); if (!v) return false;
+    var hits = 0; Object.keys(fac.rows).forEach(function (k) { var r = fac.rows[k]; if (!r.skip && (Number(r.hits) || 0) >= fac.min) hits += Number(r.hits) || 0; });
+    if (!hits) return false;
+    var dist = v.total - Math.round(v.total * pay.warPct / 100);
+    fac.rate = Math.floor(dist / hits); $('f-rate').value = fac.rate; saveFac(); renderFac();
+    if (say_) say('f-msg', TT('Vuruş başı ücret ' + money(fac.rate) + ' oldu.', 'Fee per hit is now ' + money(fac.rate) + '.'), false);
+    return true;
+  }
+  function payWarRender() {
+    var pane = root.querySelector('#view-fac .fpane[data-pane="war"]'); if (!pane) return;
+    var box = pane.querySelector('.pay-war');
+    if (!box) { box = document.createElement('section'); box.className = 'panel pay-war'; $('f-list').parentNode.insertBefore(box, $('f-list')); }
+    var v = payWarTotal(), h = '<h2>' + TT('Savaş ödülü', 'War rewards') + '</h2>';
+    h += '<div class="row-form"><label class="field f-num"><span>' + TT('Faction payı (%)', 'Faction share (%)') + '</span><input id="pay-warpct" class="mono" type="text" inputmode="decimal" autocomplete="off" value="' + esc(pay.warPct) + '"></label>' +
+      '<label class="field f-num"><span>' + TT('Ödül değeri (elle, isteğe bağlı)', 'Reward value (manual, optional)') + '</span><input id="pay-warman" class="mono" type="text" autocomplete="off" placeholder="' + TT('boşsa rapordan', 'empty = from report') + '" value="' + esc(pay.manual) + '"></label>' +
+      '<button type="button" class="btn" id="pay-warapply">' + TT('Vuruş başı ücrete uygula', 'Apply to fee per hit') + '</button></div>';
+    if (v) {
+      var keep = Math.round(v.total * pay.warPct / 100), dist = v.total - keep;
+      h += '<p class="hint" style="margin-top:0">' + (v.manual ? TT('Elle girilen değer: ', 'Manual value: ') : TT('Ödül: ', 'Reward: ') + esc(v.parts.join(' + ')) + ' = ') + '<b>' + money(v.total) + '</b> · ' + TT('Faction\'da kalan', 'Faction keeps') + ' ' + esc(pay.warPct) + '% = ' + money(keep) + ' · ' + TT('Dağıtılacak', 'To distribute') + ' <b>' + money(dist) + '</b>' + (v.miss ? ' · <span style="color:#fbbf24">' + TT('bazı ürünlerin fiyatı bulunamadı', 'some items have no price') + '</span>' : '') + '</p>';
+    } else h += '<p class="hint" style="margin-top:0">' + (fac.rewNone ? TT('Rapor ödül bilgisi vermedi. Ödül değerini yukarıya elle yazabilirsin.', 'The report had no reward data. You can type the reward value above.') : TT('Vuruşları çekince savaş ödülü burada görünür.', 'The war rewards show up here after you fetch the hits.')) + '</p>';
+    box.innerHTML = h;
+    $('pay-warpct').addEventListener('change', function () { pay.warPct = payPct($('pay-warpct').value, pay.warPct); paySave(); payWarRender(); payWarApply(false); });
+    $('pay-warman').addEventListener('change', function () { pay.manual = ($('pay-warman').value || '').trim(); paySave(); payWarRender(); payWarApply(false); });
+    $('pay-warapply').addEventListener('click', function () { if (!payWarApply(true)) say('f-msg', TT('Önce ödül değeri ve vuruşlar gerekli.', 'Reward value and hits are needed first.'), true); });
+  }
+  /* Payment detection from the Torn log (read only) + Discord post */
+  function payFirst(o, ks) { for (var i = 0; i < ks.length; i++) if (o && o[ks[i]] != null) return o[ks[i]]; return null; }
+  function payPending() {
+    var out = [];
+    Object.keys(pay.oc).forEach(function (id) {
+      var st = pay.oc[id], c = (oc.done || []).filter(function (x) { return String(x.id) === id; })[0], val = payVal.oc[id];
+      if (!c || !val) return;
+      var mem = ocMembers(c), per = mem.length ? Math.floor((val.total - Math.round(val.total * pay.ocPct / 100)) / mem.length) : 0;
+      Object.keys(st.sent || {}).forEach(function (u) { if (!(st.paid && st.paid[u]) && mem.indexOf(u) > -1) out.push({ kind: 'oc', key: id, uid: u, amt: per, since: st.sent[u], name: memName(u), ref: c.name || 'OC' }); });
+      Object.keys((st.paid || {})).forEach(function (u) { if (st.paid[u] && st.paid[u].post === false) out.push({ kind: 'oc', key: id, uid: u, amt: st.paid[u].amt, retry: true, name: memName(u), ref: c.name || 'OC' }); });
+    });
+    Object.keys(pay.war.sent || {}).forEach(function (k) {
+      var r = fac.rows[k]; if (!r || fac.paid[k]) return;
+      out.push({ kind: 'war', key: k, uid: r.id, amt: facAmt(r), since: pay.war.sent[k], name: r.name || ('#' + r.id), ref: fac.war ? 'War #' + fac.war : 'War' });
+    });
+    return out;
+  }
+  async function payPost(p) {
+    var url = dcHooks()[p.kind];
+    if (!dcValid(url)) return null;
+    var msg = '✅ **Payment sent** · ' + (p.kind === 'oc' ? 'OC: ' : '') + p.ref + '\n' + p.name + (p.uid ? ' (#' + p.uid + ')' : '') + ' · **' + money(p.amt) + '**';
+    try { await dcPost(url, msg); return true; } catch (e) { return false; }
+  }
+  async function payCheck(manual) {
+    if (payBusy) return;
+    if (!manual && (document.hidden || !getKey() || $('view-fac').hidden)) return;
+    var pend = payPending(); if (!pend.length) return;
+    var fresh = pend.filter(function (p) { return !p.retry; });
+    payBusy = true;
+    try {
+      if (fresh.length) {
+        var since = Math.floor(Math.min.apply(null, fresh.map(function (p) { return p.since; })) / 1000) - 120;
+        var j = await apiGet('/user/log', { limit: '100', from: String(since) });
+        var arr = j && (Array.isArray(j.log) ? j.log : (j.log && typeof j.log === 'object' ? Object.keys(j.log).map(function (k) { return j.log[k]; }) : deepFind(j, 'log')));
+        if (!Array.isArray(arr)) throw new Error(TT('Torn kaydı okunamadı (anahtarının Log erişimi olmalı).', 'Could not read the Torn log (your key needs Log access).'));
+        fresh.forEach(function (p) {
+          var hit = arr.filter(function (e) {
+            if (!e) return false;
+            var d = e.data || {}, rc = payFirst(d, ['receiver', 'user', 'target', 'player', 'to']), am = Number(payFirst(d, ['money', 'amount', 'cash', 'cost'])) || 0, ts = Number(e.timestamp || e.time || 0) * 1000;
+            var t = JSON.stringify(e.details || e.title || '');
+            return String(rc) === String(p.uid) && am >= p.amt && p.amt > 0 && (!ts || ts >= p.since - 120000) && /send|sent|money/i.test(t);
+          })[0];
+          if (!hit) return;
+          if (p.kind === 'oc') { var st = pay.oc[p.key]; st.paid = st.paid || {}; st.paid[p.uid] = { ts: Date.now(), amt: p.amt, post: false }; }
+          else { fac.paid[p.key] = true; delete pay.war.sent[p.key]; p.war = true; }
+          p.found = true;
+        });
+        saveFac(); paySave();
+      }
+      var all = pend.filter(function (p) { return p.found || p.retry; });
+      for (var i = 0; i < all.length; i++) {
+        var p = all[i], r = await payPost(p);
+        if (p.kind === 'oc') { var s2 = pay.oc[p.key]; if (s2 && s2.paid && s2.paid[p.uid]) s2.paid[p.uid].post = r === null ? true : r; }
+        if (i < all.length - 1) await new Promise(function (r2) { setTimeout(r2, 700); });
+      }
+      paySave(); renderFac(); payOcRender();
+    } catch (e) { if (manual) say('oc-msg', e.message || String(e), true); }
+    payBusy = false;
+  }
+  function payBind() {
+    payLoad();
+    var ocPane = root.querySelector('#view-fac .fpane[data-pane="oc"]');
+    ocPane.addEventListener('click', function (ev) {
+      var a = ev.target.closest('a[data-pay="oc-send"]'); if (!a) return;
+      var row = a.closest('[data-uid]'), card = a.closest('[data-oc]'); if (!row || !card) return;
+      var id = card.getAttribute('data-oc'), u = row.getAttribute('data-uid');
+      var st = pay.oc[id] = pay.oc[id] || { sent: {}, paid: {} }; st.sent = st.sent || {}; st.sent[u] = Date.now(); paySave();
+      setTimeout(payOcRender, 50);
+    });
+    $('f-list').addEventListener('click', function (ev) {
+      var a = ev.target.closest('a.link[data-pay="war-send"]'); if (!a) return;
+      var k = a.closest('.payrow').getAttribute('data-k'); pay.war.sent[k] = Date.now(); paySave();
+    });
+    setInterval(function () { payCheck(false); }, 30000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) payCheck(false); });
+  }
+
   /* ---------- Faction yönetimi: sekmeler ---------- */
   var fTab = 'war', fm = { list: [], at: 0 }, oc = { crimes: [], at: 0 }, me = { at: 0, bars: {}, cds: {}, travel: null, money: null };
   function fShow(t) {
@@ -2702,9 +2917,16 @@
         if (!arr) { showRaw(j); throw new Error('Crime listesi bulunamadı. Hata ayıklama kutusundaki yanıtı bana gönder.'); }
         arr.forEach(function (c) { c._cat = cats[i][1]; all.push(c); });
       }
+      oc.done = [];
+      try {
+        var jd = await apiGet('/faction/crimes', { cat: 'completed', offset: '0' });
+        var ad = Array.isArray(jd && jd.crimes) ? jd.crimes : (Array.isArray(deepFind(jd, 'crimes')) ? deepFind(jd, 'crimes') : []);
+        oc.done = ad.filter(function (c) { return ocReward(c).has; }).sort(function (a, b) { return (b.executed_at || 0) - (a.executed_at || 0); }).slice(0, 8);
+      } catch (e1) { oc.done = []; }
       oc.crimes = all; oc.at = Date.now();
       say('oc-msg', all.length + ' crime alındı, ' + new Date().toLocaleTimeString(loc()) + '.', false);
       renderOc();
+      payOcPrice().then(payOcRender);
     } catch (e) { say('oc-msg', errMsg(e), true); }
   }
   function slotUid(sl) { var u = sl && sl.user; if (u == null) return ''; return String(typeof u === 'object' ? (u.id != null ? u.id : '') : u); }
@@ -2730,6 +2952,7 @@
           return '<div class="frow"><span class="nm">' + esc(pos || 'Slot') + '</span>' + (u ? '<span>' + esc(memName(u)) + '</span>' : '<span class="chip warn">BOŞ</span>') + '</div>';
         }).join('') + '</div>';
     }).join('');
+    payOcRender();
   }
 
   /* cooldown ve barlar */
@@ -3212,7 +3435,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.62', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.63', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -7814,7 +8037,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.62';
+  var TH_VER = '1.7.63';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
@@ -8462,6 +8685,22 @@
   THOST.buysClear = function () { gmSet('buys', []); };
   THOST.shareSet = function (n, o) { gmSet('sh-' + n, o); };
   THOST.shareGet = function (n) { return gmGet('sh-' + n, null); };
+  THOST.priceItems = async function (list) {
+    var key = keyOk(), out = {};
+    if (!key) return out;
+    var ids = await mfIds(key), mv = gmGet('item-mv', {}) || {}, rev = {};
+    Object.keys(ids).forEach(function (n) { rev[ids[n]] = n; });
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i], id = it.id ? String(it.id) : (it.name ? ids[String(it.name).toLowerCase()] : ''), price = 0, k = it.id ? String(it.id) : String(it.name || '').toLowerCase();
+      var nm = it.name || (id && rev[id] ? rev[id].replace(/\b\w/g, function (c) { return c.toUpperCase(); }) : '');
+      if (id) {
+        try { var q = await mfQuote(key, id); if (q.l && q.l[0] && q.l[0].p > 0) price = q.l[0].p; else if (q.avg > 0) price = q.avg; } catch (e) {}
+        if (!price && mv[id]) price = Number(mv[id]);
+      }
+      out[k] = { p: price, name: nm };
+    }
+    return out;
+  };
   THOST.energyGet = function () { return readEnergy(); };
   THOST.energySet = function (o) { try { GM_setValue('energy-now', o); } catch (e) {} };
 
