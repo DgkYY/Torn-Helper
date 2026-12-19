@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.59
+// @version      1.7.60
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3212,7 +3212,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.59', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.60', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -7089,7 +7089,7 @@
   function xmDeco() {
     var top = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 105 36\"><g transform=\"translate(0 5)\"><path d=\"M70 26C70 17 78 12 86 14C94 16 98 24 96 30L70 30Z\" fill=\"#c9924e\"/><path d=\"M70 26C70 20 74 15 79 14C75 19 75 25 78 30L70 30Z\" fill=\"#a8692b\"/><path d=\"M80 14L83 8L85.5 13L88.5 7L90 13L94 9L93 15Z\" fill=\"#c9924e\" stroke=\"#a8692b\" stroke-width=\".8\"/><path d=\"M80 14C85 17 90 16 94 14\" fill=\"none\" stroke=\"#b0221c\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><rect x=\"82\" y=\"3\" width=\"6.5\" height=\"6.5\" rx=\".8\" fill=\"#2e9e57\" transform=\"rotate(-12 85 6)\"/><rect x=\"84.2\" y=\"3\" width=\"2\" height=\"6.5\" fill=\"#ffd54a\" transform=\"rotate(-12 85 6)\"/><rect x=\"88\" y=\"5\" width=\"5.5\" height=\"5.5\" rx=\".8\" fill=\"#d62828\" transform=\"rotate(14 90 8)\"/><rect x=\"90\" y=\"5\" width=\"1.6\" height=\"5.5\" fill=\"#fff\" transform=\"rotate(14 90 8)\"/><path d=\"M39 30C37 21 43 15 52 15C61 15 67 21 65 30Z\" fill=\"#d62828\"/><path d=\"M39 30C37 23 40 18 45 16C43 21 43 26 46 30Z\" fill=\"#a31d1d\"/><rect x=\"40\" y=\"23.5\" width=\"24\" height=\"3.2\" fill=\"#2b2b2b\"/><rect x=\"49\" y=\"22.8\" width=\"6\" height=\"4.6\" rx=\"1\" fill=\"#ffd54a\"/><path d=\"M44 21C40 22 36 25 33 26\" fill=\"none\" stroke=\"#d62828\" stroke-width=\"5\" stroke-linecap=\"round\"/><circle cx=\"31.5\" cy=\"26.4\" r=\"3\" fill=\"#fff\"/><circle cx=\"52\" cy=\"11.5\" r=\"6.4\" fill=\"#f2c9a0\"/><circle cx=\"48.6\" cy=\"13\" r=\"1.3\" fill=\"#f0a08a\" opacity=\".8\"/><circle cx=\"55.4\" cy=\"13\" r=\"1.3\" fill=\"#f0a08a\" opacity=\".8\"/><circle cx=\"49.8\" cy=\"10.3\" r=\".9\" fill=\"#222\"/><circle cx=\"54.2\" cy=\"10.3\" r=\".9\" fill=\"#222\"/><circle cx=\"52\" cy=\"12.4\" r=\"1.2\" fill=\"#e8907a\"/><path d=\"M45.4 12C45 22.5 59 22.5 58.6 12C57 15.6 53.8 15 52 15C50.2 15 47 15.6 45.4 12Z\" fill=\"#fff\"/><path d=\"M49.4 15.6Q52 17.2 54.6 15.6\" fill=\"none\" stroke=\"#c9a28a\" stroke-width=\".8\" stroke-linecap=\"round\"/><path d=\"M45.2 9.4C44.6 1.5 52 -2 61 3.2C58.4 3 56.6 5 58.8 9.4Z\" fill=\"#d62828\"/><path d=\"M45.2 9.4C44.8 5 47 1.5 51 .4C48.6 3.6 48.6 6.6 49.6 9.4Z\" fill=\"#a31d1d\"/><rect x=\"44.4\" y=\"7.6\" width=\"15.2\" height=\"4\" rx=\"2\" fill=\"#fff\"/><circle cx=\"62\" cy=\"4\" r=\"3.2\" fill=\"#fff\"/></g></svg>", deer = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 178 54\"><path d=\"M63 40Q63 48.5 73 48.5L170 48.5\" fill=\"none\" stroke=\"#7a5a12\" stroke-width=\"4.4\" stroke-linecap=\"round\"/><path d=\"M63 40Q63 48.5 73 48.5L170 48.5\" fill=\"none\" stroke=\"#e0b73a\" stroke-width=\"2.8\" stroke-linecap=\"round\"/><path d=\"M84 43L84 48M150 43L150 48\" stroke=\"#8b6b1a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><path d=\"M26 28Q46 18 68 23M30 31Q50 27 68 26\" fill=\"none\" stroke=\"#7a4a1e\" stroke-width=\"1.2\" stroke-linecap=\"round\"/><path d=\"M38 38L34 48L38 48M44 38L46 48L50 48M24 38L18 46L21.500 48M30 38L28 48L32 48\" fill=\"none\" stroke=\"#7a4f28\" stroke-width=\"3.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M52 29Q57 25 55 21\" fill=\"none\" stroke=\"#9b6a3c\" stroke-width=\"3\" stroke-linecap=\"round\"/><ellipse cx=\"38\" cy=\"30\" rx=\"17\" ry=\"9\" fill=\"#9b6a3c\"/><ellipse cx=\"36\" cy=\"34\" rx=\"12\" ry=\"4.200\" fill=\"#d7b98f\" opacity=\".7\"/><path d=\"M26 26C20 24 18 20 18 15L24 15C25 19 28 22 32 23Z\" fill=\"#9b6a3c\"/><path d=\"M26 30L34 22L38 26L30 34Z\" fill=\"#c8102e\" opacity=\".9\"/><circle cx=\"30\" cy=\"32\" r=\"2.2\" fill=\"#ffd54a\"/><ellipse cx=\"15\" cy=\"15.5\" rx=\"7.500\" ry=\"5.200\" fill=\"#9b6a3c\"/><ellipse cx=\"9\" cy=\"17.500\" rx=\"3.800\" ry=\"3\" fill=\"#c79a68\"/><circle cx=\"6.800\" cy=\"17.200\" r=\"2.600\" fill=\"#e63946\"/><circle cx=\"6.200\" cy=\"16.400\" r=\".8\" fill=\"#fff\" opacity=\".7\"/><circle cx=\"14\" cy=\"13\" r=\"1.100\" fill=\"#222\"/><path d=\"M17 11L21 8L25 9M21 8L22 3M24 9L28 5M19 10.500L15 5M15 5L12 1.500M15 5L18 1\" fill=\"none\" stroke=\"#d9b98a\" stroke-width=\"1.800\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M20.500 11L20.500 15L24 14\" fill=\"#8a5a30\"/></svg>";
     var art = gmGet('xm-art3', null) || {};
-    if (typeof art.top === 'string' && typeof art.deer === 'string') { top = art.top; deer = art.deer; }
+    if (art.top && art.deer) { top = art.top; deer = art.deer; }
     var lf = xmLeft(), U = function (x) { return 'url("data:image/svg+xml,' + encodeURIComponent(x) + '")'; };
     var pc = '';
     if (art.garland) pc += '.xm-bar{position:relative;margin-top:16px !important}.xm-bar::before{content:"";position:absolute;left:0;right:0;top:-15px;height:26px;pointer-events:none;background:' + U(art.garland) + ' repeat-x left top/160px 26px}';
@@ -7101,7 +7101,7 @@
   }
   function xmArtLoad() {
     var art = gmGet('xm-art3', null);
-    if (art && art.at && Date.now() - art.at < 12 * 3600 * 1000) return;
+    if (art && art.at && art.top && art.deer && art.garland && Date.now() - art.at < 12 * 3600 * 1000) return;
     var base = 'https://raw.githubusercontent.com/DgkYY/Torn-Helper/main/assets/christmas/', q = '?t=' + Math.floor(Date.now() / 3600000);
     var files = { top: 'button-top.svg', deer: 'button-deer.svg', garland: 'garland.svg', snowcap: 'snowcap.svg', hat: 'hat.svg' }, keys = Object.keys(files);
     function get(n) { return gmFetch(base + n + q).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { t = String(t || '').trim(); return /^<svg[\s>]/.test(t) && t.length < 30000 && !/<script|onload|<foreignObject/i.test(t) ? t : ''; }).catch(function () { return ''; }); }
@@ -7813,7 +7813,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.59';
+  var TH_VER = '1.7.60';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
