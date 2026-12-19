@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.73
+// @version      1.7.74
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3452,7 +3452,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.73', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.74', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -5541,7 +5541,18 @@
     else { gmSet('merit-trv', { at: 0, fail: Date.now(), d: {} }); mtTrvSt(T('İstatistik alınamadı: ', 'Stats failed: ') + msg); }
     mtTrvBusy = false; mtLast = ''; mtRefresh();
   }
+  function mtBsAward(v) {
+    var ds = v[2] || '';
+    if (!/total stats|(?:gain|attain|reach|have)\s+[\d,]+\s+(?:strength|speed|dexterity|defen[cs]e)/i.test(ds)) return null;
+    var nt = /([\d,]*\d)/.exec(ds), bsc = gmGet('merit-bs2', null), sk = /total stats/i.test(ds) ? 'total' : /strength/i.test(ds) ? 'strength' : /speed/i.test(ds) ? 'speed' : /dexterity/i.test(ds) ? 'dexterity' : 'defense';
+    mtBsLoad();
+    if (!nt || !bsc || !(bsc.total > 0) || bsc[sk] == null) return null;
+    var n = parseFloat(nt[1].replace(/,/g, '')), c = bsc[sk];
+    if (c >= n) return [100, c.toLocaleString('en-US') + ' / ' + n.toLocaleString('en-US') + ' ✓', v[2], v[3]];
+    return [Math.round(c / n * 1000) / 10, c.toLocaleString('en-US') + ' / ' + n.toLocaleString('en-US'), v[2], v[3]];
+  }
   function mtEnr(v) {
+    var bsv = mtBsAward(v); if (bsv) return bsv;
     if (v[1] || v[0] > 0) return v;
     var t = gmGet('merit-trv', null); if (!t || !t.d) return v;
     var ds = v[2] || '', n = 0, c = null, m = /Travel to (.+?) ([\d,]+) times/i.exec(ds);
@@ -8172,7 +8183,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.73';
+  var TH_VER = '1.7.74';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
