@@ -296,9 +296,11 @@ const COMMAND_DEFS = [
   },
   { name: 'player', description: 'Look up a Torn player', options: [{ type: 3, name: 'player', description: 'Torn ID (or name of a MyM member)', required: true }] },
   { name: 'faction', description: 'Look up a faction (default: MyM)', options: [{ type: 3, name: 'id', description: 'Faction ID', required: false }] },
-  { name: 'mvp', description: 'This week\'s top members so far (gym, attacks, OCs, revives)' },
+  { name: 'mvp', description: 'This week\'s top members so far (attacks, OCs, revives)' },
+  { name: 'levelling', description: 'Under level 15: attacks this week' },
+  { name: 'gym', description: 'Level 15+: gym energy this week' },
 ];
-const COMMANDS_VERSION = 'v4';
+const COMMANDS_VERSION = 'v5';
 
 async function registerCommands(env) {
   await discord(env, 'PUT', `/applications/${env.DISCORD_APP_ID}/guilds/${env.GUILD_ID}/commands`, COMMAND_DEFS);
@@ -406,7 +408,8 @@ async function handleWithdrawButton(env, interaction, ctx) {
 }
 
 const COMMANDS = { balance: cmdBalance, verify: cmdVerify, oc: cmdOc, inactive: cmdInactive, withdraw: cmdWithdraw,
-  request: (env, i) => cmdRequest(env, i), player: (env, i) => cmdPlayer(env, i), faction: (env, i) => cmdFaction(env, i), mvp: (env) => cmdMvp(env) };
+  request: (env, i) => cmdRequest(env, i), player: (env, i) => cmdPlayer(env, i), faction: (env, i) => cmdFaction(env, i), mvp: (env) => cmdMvp(env),
+  levelling: (env) => cmdBoard(env, 'levelling'), gym: (env) => cmdBoard(env, 'gym') };
 const EPHEMERAL = new Set(['balance', 'verify', 'inactive', 'withdraw', 'request']);
 
 async function runCommand(env, interaction) {
@@ -727,17 +730,18 @@ async function cmdFaction(env, interaction) {
 // Torn gives running totals per member; the weekly number is the difference from last week's snapshot.
 
 const MVP_STATS = [
-  { stat: 'gymenergy', title: '💪 Gym energy spent', unit: 'E' },
   { stat: 'attackswon', title: '⚔️ Attacks won', unit: '' },
   { stat: 'organisedcrimesuccess', title: '🕵️ Successful OCs', unit: '' },
   { stat: 'revives', title: '💉 Revives', unit: '' },
 ];
+// Fetched too, but shown on their own boards (levelling / gym), not in the general MVP.
+const EXTRA_STATS = ['gymenergy', 'attacksleave'];
 
 async function contributorTotals(env) {
   const out = {};
-  for (const s of MVP_STATS) {
-    const { contributors = [] } = await torn(env, '/faction/contributors', { stat: s.stat, cat: 'current' });
-    out[s.stat] = Object.fromEntries(contributors.filter((c) => c.in_faction !== false).map((c) => [c.id, [c.username, c.value]]));
+  for (const stat of [...MVP_STATS.map((x) => x.stat), ...EXTRA_STATS]) {
+    const { contributors = [] } = await torn(env, '/faction/contributors', { stat, cat: 'current' });
+    out[stat] = Object.fromEntries(contributors.filter((c) => c.in_faction !== false).map((c) => [c.id, [c.username, c.value]]));
   }
   return out;
 }
@@ -759,16 +763,67 @@ function mvpBoard(now, prev, top = 3) {
   return sections;
 }
 
+const diffOf = (now, prev, stat, id) => {
+  const cur = now[stat]?.[id]; if (!cur) return 0;
+  const old = prev?.[stat]?.[id];
+  return cur[1] - (old ? old[1] : cur[1]);
+};
+
+// Under level 15: everyone's attacks this week, so we can see who is levelling.
+function levellingBoard(members, now, prev) {
+  const rows = members.filter((m) => m.level < 15).map((m) => ({
+    m, wins: diffOf(now, prev, 'attackswon', m.id), leaves: diffOf(now, prev, 'attacksleave', m.id),
+    gained: prev?.levels?.[m.id] ? m.level - prev.levels[m.id] : 0,
+  })).sort((a, b) => b.wins - a.wins || b.m.level - a.m.level);
+  if (!rows.length) return '🎉 Nobody in MyM is under level 15!';
+  return rows.map((r, i) => `${i + 1}. **${r.m.name}** (lvl ${r.m.level}${r.gained > 0 ? `, +${r.gained} 🔼` : ''}) — ${num(r.wins)} attacks won, ${num(r.leaves)} leaves${r.wins === 0 ? ' ⚠️' : ''}`).join('\n');
+}
+
+// Level 15+: everyone's gym energy this week.
+function gymBoard(members, now, prev) {
+  const rows = members.filter((m) => m.level >= 15).map((m) => ({ m, e: diffOf(now, prev, 'gymenergy', m.id) }))
+    .sort((a, b) => b.e - a.e);
+  if (!rows.length) return 'No members at level 15+ yet.';
+  const medals = ['🥇', '🥈', '🥉'];
+  return rows.map((r, i) => `${medals[i] || `${i + 1}.`} **${r.m.name}** — ${num(r.e)} E${r.e === 0 ? ' ⚠️' : ''}`).join('\n');
+}
+
+async function postBoards(env, members, now, prev) {
+  const since = `since ${ts(prev.at, 'D')}`;
+  if (env.LEVELLING_CHANNEL_ID) {
+    await sendToChannel(env, env.LEVELLING_CHANNEL_ID,
+      `# 📈 Levelling Report (under level 15)\n_${since}_ · Attack & **leave** for the most XP!\n\n${levellingBoard(members, now, prev)}\n\n⚠️ = no attacks this week. Goal: level 15 ASAP! 🔥`);
+  }
+  if (env.GYM_CHANNEL_ID) {
+    await sendToChannel(env, env.GYM_CHANNEL_ID,
+      `# 💪 Gym Report (level 15+)\n_${since}_ · Energy spent in the gym\n\n${gymBoard(members, now, prev)}\n\n⚠️ = no gym this week. Stats win wars! 🔥`);
+  }
+}
+
 async function weeklyMvp(env) {
-  const now = await contributorTotals(env);
+  const [now, members] = await Promise.all([contributorTotals(env), getMembers(env)]);
   const prevRaw = await env.STATE.get('mvp:snapshot');
-  await env.STATE.put('mvp:snapshot', JSON.stringify({ at: nowSec(), ...now }));
-  if (!prevRaw || !env.GENERAL_CHANNEL_ID) return 0;
-  const sections = mvpBoard(now, JSON.parse(prevRaw));
+  const levels = Object.fromEntries(members.map((m) => [m.id, m.level]));
+  await env.STATE.put('mvp:snapshot', JSON.stringify({ at: nowSec(), levels, ...now }));
+  if (!prevRaw) return 0;
+  const prev = JSON.parse(prevRaw);
+  await postBoards(env, members, now, prev);
+  if (!env.GENERAL_CHANNEL_ID) return 0;
+  const sections = mvpBoard(now, prev);
   if (!sections.length) return 0;
   await sendToChannel(env, env.GENERAL_CHANNEL_ID,
     `# 🏆 MyM Weekly MVPs\n${sections.join('\n\n')}\n\nGreat work everyone, new week starts now! 🔥`);
   return sections.length;
+}
+
+async function cmdBoard(env, which) {
+  const prevRaw = await env.STATE.get('mvp:snapshot');
+  if (!prevRaw) return 'The first weekly snapshot hasn\'t been taken yet. Stats start counting from next Monday.';
+  const prev = JSON.parse(prevRaw);
+  const [now, members] = await Promise.all([contributorTotals(env), getMembers(env)]);
+  return which === 'gym'
+    ? `💪 **Gym this week (level 15+)** — since ${ts(prev.at, 'f')}\n\n${gymBoard(members, now, prev)}`
+    : `📈 **Levelling this week (under 15)** — since ${ts(prev.at, 'f')}\n\n${levellingBoard(members, now, prev)}`;
 }
 
 async function cmdMvp(env) {
@@ -841,4 +896,4 @@ export default {
 };
 
 // Exported for tests
-export const _test = { weeklyMvp, mvpBoard, tick, chainWatch, warWatch, newsWatch, memberWatch, BONUS, parseAmount, COMMAND_DEFS, ocIssues, ocSummary, inactiveReport, notInOcReport, chunks, ocAlerts, dailyReport };
+export const _test = { levellingBoard, gymBoard, weeklyMvp, mvpBoard, tick, chainWatch, warWatch, newsWatch, memberWatch, BONUS, parseAmount, COMMAND_DEFS, ocIssues, ocSummary, inactiveReport, notInOcReport, chunks, ocAlerts, dailyReport };

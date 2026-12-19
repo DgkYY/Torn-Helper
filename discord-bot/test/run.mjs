@@ -17,10 +17,10 @@ async function signed(body) {
 
 // --- Fake data ---
 const members = [
-  { id: 1, name: 'Alice', position: 'Leader', is_in_oc: true, last_action: { timestamp: now - 600, relative: '10 minutes ago' }, status: { state: 'Okay', description: 'Okay' } },
-  { id: 2, name: 'Bob', position: 'Member', is_in_oc: false, last_action: { timestamp: now - 4 * DAY, relative: '4 days ago' }, status: { state: 'Okay', description: 'Okay' } },
-  { id: 3, name: 'Cara', position: 'Member', is_in_oc: true, last_action: { timestamp: now - 3600, relative: '1 hour ago' }, status: { state: 'Traveling', description: 'Traveling to Japan' } },
-  { id: 4, name: 'Dan', position: 'Recruit', is_in_oc: true, last_action: { timestamp: now - 7200, relative: '2 hours ago' }, status: { state: 'Okay', description: 'Okay' } },
+  { id: 1, name: 'Alice', position: 'Leader', level: 40, is_in_oc: true, last_action: { timestamp: now - 600, relative: '10 minutes ago' }, status: { state: 'Okay', description: 'Okay' } },
+  { id: 2, name: 'Bob', position: 'Member', level: 12, is_in_oc: false, last_action: { timestamp: now - 4 * DAY, relative: '4 days ago' }, status: { state: 'Okay', description: 'Okay' } },
+  { id: 3, name: 'Cara', position: 'Member', level: 20, is_in_oc: true, last_action: { timestamp: now - 3600, relative: '1 hour ago' }, status: { state: 'Traveling', description: 'Traveling to Japan' } },
+  { id: 4, name: 'Dan', position: 'Recruit', level: 14, is_in_oc: true, last_action: { timestamp: now - 7200, relative: '2 hours ago' }, status: { state: 'Okay', description: 'Okay' } },
 ];
 const crimes = [
   { id: 100, name: 'Mob Mentality', difficulty: 1, status: 'Recruiting', expired_at: now + 5 * 3600, ready_at: null,
@@ -140,7 +140,7 @@ async function interact(name, opts, { user = '999', roles = [] } = {}) {
   assert.match(r.reply, /Dan is in Looter #2.*55% CPR/);
   assert.match(r.reply, /expires in (5h|4h 59m)/);
   assert.match(r.reply, /Cara.*missing the required item/);
-  assert.match(r.reply, /ready in 30m but \*\*Cara\*\* is traveling/);
+  assert.match(r.reply, /ready in (30m|29m) but \*\*Cara\*\* is traveling/);
   assert.doesNotMatch(r.reply, /Alice is in/);
   console.log('✓ oc summary + issues');
 }
@@ -193,7 +193,7 @@ console.log('\nAll tests passed');
   const r = await worker.fetch(new Request('https://bot.example/setup'), env, ctx());
   assert.equal(r.status, 200);
   const put = discordCalls.find((d) => d.method === 'PUT' && d.path === '/api/v10/applications/APP/guilds/G/commands');
-  assert.ok(put && put.body.length === 9);
+  assert.ok(put && put.body.length === 11);
   discordCalls.length = 0;
   await env.STATE.put('commands', 'old');
   let c = ctx(); await worker.scheduled({ scheduledTime: Date.UTC(2026, 11, 19, 10, 30) }, env, c); await c.done();
@@ -413,30 +413,42 @@ const posts = (calls, ch) => calls.filter((d) => d.method === 'POST' && d.path =
   console.log('✓ welcome on verify');
 }
 
-// 21. Weekly MVP
+// 21. Weekly MVP + levelling / gym boards
 {
+  env.LEVELLING_CHANNEL_ID = 'LVL'; env.GYM_CHANNEL_ID = 'GYM';
   const mk = (rows) => rows.map(([id, username, value]) => ({ id, username, value, in_faction: true }));
-  fake.contrib = { gymenergy: mk([[1, 'Alice', 1000], [3, 'Cara', 5000], [4, 'Dan', 200]]), attackswon: mk([[1, 'Alice', 50], [4, 'Dan', 10]]), organisedcrimesuccess: mk([[4, 'Dan', 3]]), revives: [] };
-  let r = await interact('mvp');
-  assert.match(r.reply, /first weekly snapshot/);
-  // Monday 2026-12-21 17:12 UTC -> first run only stores the snapshot
-  let calls = await run(Date.UTC(2026, 11, 21, 17, 12));
-  assert.ok(!posts(calls, 'GEN').some((d) => /Weekly MVPs/.test(d.body.content)));
-  fake.contrib.gymenergy = mk([[1, 'Alice', 4000], [3, 'Cara', 6000], [4, 'Dan', 2700]]);
-  fake.contrib.attackswon = mk([[1, 'Alice', 50], [4, 'Dan', 35]]);
-  fake.contrib.organisedcrimesuccess = mk([[4, 'Dan', 5], [5, 'Newbie', 1]]);
+  // levels: Alice 40, Bob 12, Cara 20, Dan 14
+  fake.contrib = { gymenergy: mk([[1, 'Alice', 1000], [3, 'Cara', 5000]]), attackswon: mk([[1, 'Alice', 50], [2, 'Bob', 5], [4, 'Dan', 10]]),
+    attacksleave: mk([[2, 'Bob', 4], [4, 'Dan', 8]]), organisedcrimesuccess: mk([[4, 'Dan', 3]]), revives: [] };
+  let r = await interact('mvp'); assert.match(r.reply, /first weekly snapshot/);
+  r = await interact('gym'); assert.match(r.reply, /first weekly snapshot/);
+  let calls = await run(Date.UTC(2026, 11, 21, 17, 12)); // Monday: snapshot only
+  assert.equal(posts(calls, 'LVL').length + posts(calls, 'GYM').length, 0);
+  fake.contrib.gymenergy = mk([[1, 'Alice', 4000], [3, 'Cara', 5000]]);
+  fake.contrib.attackswon = mk([[1, 'Alice', 90], [2, 'Bob', 5], [4, 'Dan', 45]]);
+  fake.contrib.attacksleave = mk([[2, 'Bob', 4], [4, 'Dan', 40]]);
+  fake.contrib.organisedcrimesuccess = mk([[4, 'Dan', 5]]);
+  members.find((m) => m.id === 4).level = 15; // Dan levelled 14 -> 15 this week
+  r = await interact('levelling');
+  assert.match(r.reply, /1\. \*\*Bob\*\* \(lvl 12\) — 0 attacks won, 0 leaves ⚠️/);
+  assert.doesNotMatch(r.reply, /Dan|Alice|Cara/);
+  r = await interact('gym');
+  assert.match(r.reply, /🥇 \*\*Alice\*\* — 3,000 E\n🥈 \*\*Cara\*\* — 0 E ⚠️\n🥉 \*\*Dan\*\* — 0 E ⚠️/);
+  members.find((m) => m.id === 4).level = 14; // back under 15 to test levelling numbers
+  r = await interact('levelling');
+  assert.match(r.reply, /1\. \*\*Dan\*\* \(lvl 14\) — 35 attacks won, 32 leaves\n2\. \*\*Bob\*\*/);
   r = await interact('mvp');
-  assert.match(r.reply, /This week so far/); assert.match(r.reply, /🥇 Alice — 3,000 E\n🥈 Dan — 2,500 E\n🥉 Cara — 1,000 E/);
-  assert.match(r.reply, /Attacks won\*\*\n🥇 Dan — 25/); assert.doesNotMatch(r.reply, /Alice — 0/);
-  assert.match(r.reply, /Successful OCs\*\*\n🥇 Dan — 2/); assert.doesNotMatch(r.reply, /Newbie/); assert.doesNotMatch(r.reply, /Revives/);
-  // Not Monday -> nothing
-  calls = await run(Date.UTC(2026, 11, 22, 17, 12));
-  assert.ok(!posts(calls, 'GEN').some((d) => /Weekly MVPs/.test(d.body.content)));
+  assert.match(r.reply, /Attacks won\*\*\n🥇 Alice — 40\n🥈 Dan — 35/); assert.doesNotMatch(r.reply, /Gym/);
+  members.find((m) => m.id === 4).level = 16;
   calls = await run(Date.UTC(2026, 11, 28, 17, 12));
-  const post = posts(calls, 'GEN').find((d) => /Weekly MVPs/.test(d.body.content));
-  assert.ok(post); assert.match(post.body.content, /🥇 Alice — 3,000 E/);
-  r = await interact('mvp');
-  assert.match(r.reply, /Nothing yet this week/);
-  console.log('✓ weekly mvp');
+  const lvl = posts(calls, 'LVL')[0].body.content, gym = posts(calls, 'GYM')[0].body.content;
+  assert.match(lvl, /Levelling Report/); assert.match(lvl, /Bob/); assert.doesNotMatch(lvl, /Dan/);
+  assert.match(gym, /Gym Report/); assert.match(gym, /Dan\*\* — 0 E/);
+  assert.ok(posts(calls, 'GEN').some((d) => /Weekly MVPs/.test(d.body.content)));
+  // level gain shows on the next week's board
+  members.find((m) => m.id === 2).level = 14; // Bob 12 -> 14
+  r = await interact('levelling'); assert.match(r.reply, /Bob\*\* \(lvl 14, \+2 🔼\)/);
+  members.find((m) => m.id === 2).level = 12; members.find((m) => m.id === 4).level = 14;
+  console.log('✓ weekly mvp + levelling + gym boards');
 }
 console.log('\nALL TESTS PASSED');

@@ -30,6 +30,9 @@ INACTIVE_CHANNEL_ID = "1583832272912646255"
 WAR_CHANNEL_ID = "1583275228958560431"
 CHAIN_CHANNEL_ID = "1583275259748946041"
 CHAIN_WARN_SECONDS = "90"
+# Weekly boards: under-15 attacks and 15+ gym energy (posted with the weekly MVP)
+LEVELLING_CHANNEL_ID = ""
+GYM_CHANNEL_ID = ""
 
 # Secrets (never put these in this file). Set them with:
 #   npx wrangler secret put DISCORD_TOKEN
