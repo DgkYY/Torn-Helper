@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.71
+// @version      1.7.72
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3452,7 +3452,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.71', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.72', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -5499,10 +5499,23 @@
     [/defeat [\d,]+ people while abroad/i, /travel\.attacks_won$/],
     [/import [\d,]+ items? from abroad/i, /itemsboughtabroad|itemsabroad|boughtabroad|travel\.items_bought$/],
     [/collect [\d,]+ bount/i, /bountiescollected|bount.*collected/], [/organi[sz]ed crimes/i, /organi[sz]edcrimes|organi[sz]ed.*crimes/], [/revive/i, /revives/], [/go to (?:the )?hospital [\d,]+ times?/i, /hospital\.times_hospitali[sz]ed$|(^|\.)timeshospitali[sz]ed$|(^|\.)hospital$/],
-    [/gain [\d,]+ strength/i, /(^|\.)strength$/], [/gain [\d,]+ speed/i, /(^|\.)speed$/], [/gain [\d,]+ dexterity/i, /(^|\.)dexterity$/], [/gain [\d,]+ defense/i, /(^|\.)defense$/], [/total stats/i, /totalstats|(^|\.)total$/],
+    [/gain [\d,]+ strength/i, /(^|\.)strength$/], [/gain [\d,]+ speed/i, /(^|\.)speed$/], [/gain [\d,]+ dexterity/i, /(^|\.)dexterity$/], [/gain [\d,]+ defense/i, /(^|\.)defense$/],
     [/mug/i, /moneymugged|mugged/], [/stalemate|draw/i, /draw/]
   ];
   function mtFind(d, re) { var best = null; for (var k in d) if (re.test(k) && (best === null || k.length < best.length)) best = k; return best === null ? null : d[best]; }
+  /* "Attain N total stats" is about your real battle stats, not the gym-gain counters in personal stats */
+  var mtBsBusy = false;
+  async function mtBsLoad() {
+    var c = gmGet('merit-bs', null);
+    if (mtBsBusy || !keyOk() || (c && Date.now() - (c.at || 0) < 900000)) return;
+    mtBsBusy = true; gmSet('merit-bs', { at: Date.now(), total: c ? c.total : 0 });
+    try {
+      var j = await prApi('user/battlestats'), b = (j && j.battlestats) || j || {}, t = 0, n = 0;
+      ['strength', 'defense', 'speed', 'dexterity'].forEach(function (k) { var o = b[k], v = o && typeof o === 'object' ? Number(o.value) : Number(o); if (isFinite(v) && v > 0) { t += v; n++; } });
+      if (n === 4) { gmSet('merit-bs', { at: Date.now(), total: t }); mtLast = ''; mtRefresh(); }
+    } catch (e) {}
+    mtBsBusy = false;
+  }
   var mtTrvBusy = false;
   function mtTrvSt(m) { gmSet('merit-trv-st', m); var el = document.getElementById('th-mttrv'); if (el) el.textContent = m; }
   async function mtTrvLoad(force) {
@@ -5534,6 +5547,10 @@
     var t = gmGet('merit-trv', null); if (!t || !t.d) return v;
     var ds = v[2] || '', n = 0, c = null, m = /Travel to (.+?) ([\d,]+) times/i.exec(ds);
     if (m) { m[1] = m[1].trim().replace(/^the\s+/i, ''); var st = MT_STAT[m[1].trim()], tv = st ? mtFind(t.d, new RegExp(st + '$')) : null; if (tv == null) { var cn = m[1].trim().toLowerCase().replace(/[^a-z]/g, ''); tv = mtFind(t.d, new RegExp(cn + '.*trav|trav.*' + cn + '|travel\\.' + m[1].trim().toLowerCase().replace(/ /g, '_') + '$|^' + cn.slice(0, 3) + 'trav|\.' + cn.slice(0, 3) + 'trav')); } if (tv != null) { n = parseFloat(m[2].replace(/,/g, '')); c = Number(tv); } }
+    else if (/total stats/i.test(ds)) {
+      var nt = /([\d,]*\d)/.exec(ds), bsc = gmGet('merit-bs', null); mtBsLoad();
+      if (nt && bsc && bsc.total > 0) { c = bsc.total; n = parseFloat(nt[1].replace(/,/g, '')); }
+    }
     else {
       var nm = /([\d,]*\d)/.exec(ds); if (!nm) return v;
       for (var i = 0; i < MT_RULES.length && c == null; i++) if (MT_RULES[i][0].test(ds)) { var fv = mtFind(t.d, MT_RULES[i][1]); if (fv != null) { c = Number(fv); n = parseFloat(nm[1].replace(/,/g, '')); } }
@@ -8156,7 +8173,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.71';
+  var TH_VER = '1.7.72';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
