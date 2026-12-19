@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.50
+// @version      1.7.51
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3211,7 +3211,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.50', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.51', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -6927,6 +6927,66 @@
       '<div style="margin-top:4px;color:#9ca3af">' + (cand.length ? T('Olası kelimeler', 'Possible words') + ' (' + cand.length + '): ' + cand.slice(0, 8).join(', ') : T('Kelime listemde yok, harf sıklığına göre öneriyorum.', 'Not in my word list, suggesting by letter frequency.')) + '</div>';
   }
   setInterval(cthTick, 500);
+  /* Garland Assemble: find a path between the two entrances and show how many clicks each tile needs (you click yourself) */
+  var ctgDir = 1;
+  function ctgRot(el) { var m = /rotate[Z]?\((-?[\d.]+)deg\)/i.exec((el && el.style && el.style.transform) || ''); return m ? ((Math.round(Number(m[1]) / 90) % 4) + 4) % 4 : 0; }
+  function ctgSolve(g, ent) {
+    var R = g.length, C = g[0].length, q = [], seen = {}, par = {}, e1 = ent[0], e2 = ent[1], head = 0, k, out, cur, t;
+    function ok(t, a, b) { if (a === b) return false; if (t === 'cross') return true; if (t === 'straight') return (a + 2) % 4 === b; return (a + 2) % 4 !== b; }
+    var DR = [-1, 0, 1, 0], DC = [0, 1, 0, -1];
+    k = e1.r + ',' + e1.c + ',' + e1.d; q.push({ r: e1.r, c: e1.c, i: e1.d }); seen[k] = 1; par[k] = null;
+    while (head < q.length) {
+      cur = q[head++]; t = g[cur.r][cur.c].t;
+      if (cur.r === e2.r && cur.c === e2.c && ok(t, cur.i, e2.d)) { var path = [{ r: cur.r, c: cur.c, i: cur.i, o: e2.d }], pk = cur.r + ',' + cur.c + ',' + cur.i; while (par[pk]) { var pp = par[pk]; path.unshift({ r: pp.r, c: pp.c, i: pp.i, o: pp.o }); pk = pp.r + ',' + pp.c + ',' + pp.i; } return path; }
+      for (out = 0; out < 4; out++) {
+        if (!ok(t, cur.i, out)) continue;
+        var nr = cur.r + DR[out], nc = cur.c + DC[out]; if (nr < 0 || nc < 0 || nr >= R || nc >= C || !g[nr][nc]) continue;
+        var ni = (out + 2) % 4, nk = nr + ',' + nc + ',' + ni; if (seen[nk]) continue; seen[nk] = 1; par[nk] = { r: cur.r, c: cur.c, i: cur.i, o: out }; q.push({ r: nr, c: nc, i: ni });
+      }
+    }
+    return null;
+  }
+  function ctgTick() {
+    var on = ui.ctn && /\/christmas_town\.php/i.test(location.pathname), rows = on ? document.querySelectorAll('[class*="fixedSizeBoard"] [class*="tileRow"]') : [], b = document.getElementById('th-ctg-b'), i, j;
+    if (!on || !rows.length) { if (b) b.remove(); var ol = document.querySelectorAll('.th-ctg-l'); for (i = 0; i < ol.length; i++) ol[i].remove(); return; }
+    var g = [], ent = [], tiles = [];
+    for (i = 0; i < rows.length; i++) {
+      g[i] = []; tiles[i] = []; var cs = rows[i].children;
+      for (j = 0; j < cs.length; j++) {
+        var el = cs[j], imgs = el.querySelectorAll('img'), main = null, en = null, x;
+        for (x = 0; x < imgs.length; x++) { var sr = imgs[x].getAttribute('src') || ''; if (/entrance/i.test(sr)) en = imgs[x]; else main = imgs[x]; }
+        tiles[i][j] = el;
+        if (!main) { g[i][j] = null; continue; }
+        var sm = main.getAttribute('src') || '', ty = /cross/i.test(sm) ? 'cross' : /straight/i.test(sm) ? 'straight' : 'angle', rt = ctgRot(main), pv = el.getAttribute('data-th-rot');
+        if (pv !== null && Number(pv) !== rt) { var dl = ((rt - Number(pv)) % 4 + 4) % 4; if (dl === 1) ctgDir = 1; else if (dl === 3) ctgDir = -1; }
+        el.setAttribute('data-th-rot', String(rt));
+        g[i][j] = { t: ty, rot: rt };
+        if (en) ent.push({ r: i, c: j, d: (3 + ctgRot(en)) % 4 });
+      }
+    }
+    var txt = '', path = null, need = {}, total = 0;
+    if (ent.length === 2) { path = ctgSolve(g, ent); if (!path) txt = T('Yol bulunamadı.', 'No path found.'); }
+    else txt = T('Giriş sayısı: ', 'Entrances: ') + ent.length + ' (' + T('yalnızca 2 giriş destekleniyor', 'only 2 are supported') + ')';
+    if (path) path.forEach(function (p) {
+      var t = g[p.r][p.c].t, cur = g[p.r][p.c].rot, ok = [], n;
+      if (t === 'cross') ok = [cur]; else if (t === 'straight') { ok = ((p.i % 2) === 1) ? [0, 2] : [1, 3]; } else { var r0 = (p.o === (p.i + 1) % 4) ? p.i : p.o; ok = [r0]; }
+      if (t === 'angle' && p.o !== (p.i + 1) % 4 && p.i !== (p.o + 1) % 4) ok = [];
+      var best = 9; ok.forEach(function (a) { var d = (((a - cur) * ctgDir) % 4 + 4) % 4; if (d < best) best = d; }); if (best === 9) best = 0;
+      need[p.r + ',' + p.c] = best; total += best;
+    });
+    var old = document.querySelectorAll('.th-ctg-l'); for (i = 0; i < old.length; i++) old[i].remove();
+    if (path) path.forEach(function (p) {
+      var el = tiles[p.r][p.c], n = need[p.r + ',' + p.c], l = document.createElement('span'); l.className = 'th-ctg-l';
+      if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+      l.textContent = n ? '\u21BB' + n : '\u2714'; l.style.cssText = 'position:absolute;left:4px;top:4px;z-index:50;padding:0 6px;border-radius:5px;font:bold 15px/1.5 Arial,sans-serif;pointer-events:none;color:#fff;background:' + (n ? '#ef4444' : '#22c55e');
+      el.appendChild(l);
+    });
+    if (path) txt = T('Yol: ', 'Path: ') + path.length + ' ' + T('kare', 'tiles') + ' · ' + T('toplam tıklama: ', 'clicks needed: ') + total;
+    if (!b) { b = document.createElement('div'); b.id = 'th-ctg-b'; b.style.cssText = 'position:fixed;top:70px;left:8px;z-index:100001;max-width:240px;background:#1f2937;border:1px solid #22c55e;border-radius:8px;padding:8px 10px;color:#e5e7eb;font:12px/1.4 Arial,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.6)'; document.body.appendChild(b); }
+    var h = '<div style="color:#86efac;font-weight:bold;margin-bottom:3px">Garland Assemble</div><div>' + txt + '</div><div style="margin-top:4px;color:#9ca3af">' + T('Kırmızı ↻N: o kareye N kez tıkla. Yeşil ✔: tamam.', 'Red ↻N: click that tile N times. Green ✔: done.') + '</div>';
+    if (b.innerHTML !== h) b.innerHTML = h;
+  }
+  setInterval(ctgTick, 500);
   /* Christmas / New Year theme: switches on and off by date */
   function xmasOn() { if (ui.xms === false) return false; var d = new Date(); return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 5); }
   var xmCv = null, xmTm = 0, xmFl = [];
@@ -7654,7 +7714,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.50';
+  var TH_VER = '1.7.51';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
@@ -7755,6 +7815,7 @@
     ['1.6.77', 'n', ['Merit takibi: Go to hospital N times ödülü için hastaneye düşme sayısı okunuyor.'], ['Merit tracker: the hospital visits count is now read for the Go to hospital N times award.']],
     ['1.6.78', 'o', ['Ayarlara teçhizat kayıtları eklendi: bu cihazdaki rakip teçhizat kayıtlarını JSON olarak kopyalayabilir veya temizleyebilirsin (ileride ortak veri için hazırlık).'], ['Settings now has loadout records: copy the opponent loadouts saved on this device as JSON or clear them (preparation for shared data later).']],
     ['1.6.79', 'n', ['Teçhizat kaydına saldırı sonucu, kazanılan respect ve (API ile) rakip seviyesi eklendi. Merit takibinde Win N attacks ödülü için eşleştirme kuralı düzeltildi. Saldırı sayfasındaki zincir sayısı da kaydediliyor.'], ['Loadout records now also keep the attack result, respect gained and (via API) the opponent level. Fixed the matching rule for the Win N attacks merit. The chain count shown on the attack page is saved too.']],
+    ['1.7.51', 'o', ['Yeni: Garland Assemble mini oyununda iki giris arasindaki en kisa yolu bulur; yoldaki her karede kac kez tiklaman gerektigini gosterir (kirmizi N, yesil tamam). Tiklamayi sen yaparsin.'], ['New: in the Garland Assemble minigame it finds the shortest path between the two entrances and shows how many clicks each tile on the path needs (red N, green done). You still do the clicking.']],
     ['1.7.50', 'o', ['Iyilestirme: Noel temasinda Torn-Helper dugmesindeki Noel Baba sapkasi ve baston seker daha ayrintili cizildi (golgeli, kivrimli sapka; kancali baston).'], ['Improvement: the Santa hat and candy cane on the Torn-Helper button in the Christmas theme are drawn in more detail (shaded curved hat, hooked cane).']],
     ['1.7.49', 'o', ['Yeni: Hangman mini oyununda kelime kaliplarini ve harf oneri kutusu. Noel kelime listesinden olasi kelimeleri filtreler, sonraki en iyi harfi yesil cerceveyle gosterir. Harfe sen tiklarsin. Kelime listede yoksa harf sikligina gore onerir.'], ['New: Hangman minigame helper with the word pattern and a suggestion box. It filters a Christmas word list and outlines the best next letter in green. You click the letter yourself. If the word is not in the list it falls back to letter frequency.']],
     ['1.7.48', 'o', ['Yeni: Snowball Shooter mini oyununda Grinch yesil cerceve ve VUR, Noel Baba kirmizi cerceve ve VURMA etiketi alir. Tiklamayi sen yaparsin. Christmas Town yardimcisi ayariyla acilip kapanir.'], ['New: in the Snowball Shooter minigame the Grinch gets a green frame and SHOOT, Santa gets a red frame and DONT. You still do the clicking. Controlled by the Christmas Town helper setting.']],
