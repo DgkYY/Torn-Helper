@@ -12,7 +12,7 @@ FACTION_ID = "56879"
 INACTIVE_DAYS = "3"
 MIN_CPR = "70"
 DAILY_AT = "17:07"
-# Weekly MVP post in #general: weekday (0=Sun, 1=Mon) and UTC time
+# Weekly levelling + gym boards: weekday (0=Sun, 1=Mon) and UTC time
 MVP_AT = "1 17:12"
 SET_NICKNAMES = "true"
 # Public key is not secret (Developer Portal > General Information)

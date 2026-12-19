@@ -296,11 +296,10 @@ const COMMAND_DEFS = [
   },
   { name: 'player', description: 'Look up a Torn player', options: [{ type: 3, name: 'player', description: 'Torn ID (or name of a MyM member)', required: true }] },
   { name: 'faction', description: 'Look up a faction (default: MyM)', options: [{ type: 3, name: 'id', description: 'Faction ID', required: false }] },
-  { name: 'mvp', description: 'This week\'s top members so far (attacks, OCs, revives)' },
   { name: 'levelling', description: 'Under level 15: attacks this week' },
   { name: 'gym', description: 'Level 15+: gym energy this week' },
 ];
-const COMMANDS_VERSION = 'v5';
+const COMMANDS_VERSION = 'v6';
 
 async function registerCommands(env) {
   await discord(env, 'PUT', `/applications/${env.DISCORD_APP_ID}/guilds/${env.GUILD_ID}/commands`, COMMAND_DEFS);
@@ -408,8 +407,7 @@ async function handleWithdrawButton(env, interaction, ctx) {
 }
 
 const COMMANDS = { balance: cmdBalance, verify: cmdVerify, oc: cmdOc, inactive: cmdInactive, withdraw: cmdWithdraw,
-  request: (env, i) => cmdRequest(env, i), player: (env, i) => cmdPlayer(env, i), faction: (env, i) => cmdFaction(env, i), mvp: (env) => cmdMvp(env),
-  levelling: (env) => cmdBoard(env, 'levelling'), gym: (env) => cmdBoard(env, 'gym') };
+  request: (env, i) => cmdRequest(env, i), player: (env, i) => cmdPlayer(env, i), faction: (env, i) => cmdFaction(env, i), levelling: (env) => cmdBoard(env, 'levelling'), gym: (env) => cmdBoard(env, 'gym') };
 const EPHEMERAL = new Set(['balance', 'verify', 'inactive', 'withdraw', 'request']);
 
 async function runCommand(env, interaction) {
@@ -726,42 +724,21 @@ async function cmdFaction(env, interaction) {
   ].join('\n');
 }
 
-// ---------- Weekly MVP ----------
+// ---------- Weekly boards: levelling (under 15) and gym (15+) ----------
 // Torn gives running totals per member; the weekly number is the difference from last week's snapshot.
 
-const MVP_STATS = [
-  { stat: 'attackswon', title: '⚔️ Attacks won', unit: '' },
-  { stat: 'organisedcrimesuccess', title: '🕵️ Successful OCs', unit: '' },
-  { stat: 'revives', title: '💉 Revives', unit: '' },
-];
-// Fetched too, but shown on their own boards (levelling / gym), not in the general MVP.
-const EXTRA_STATS = ['gymenergy', 'attacksleave'];
+// Only what the two weekly boards need.
+const BOARD_STATS = ['gymenergy', 'attackswon', 'attacksleave'];
 
 async function contributorTotals(env) {
   const out = {};
-  for (const stat of [...MVP_STATS.map((x) => x.stat), ...EXTRA_STATS]) {
+  for (const stat of BOARD_STATS) {
     const { contributors = [] } = await torn(env, '/faction/contributors', { stat, cat: 'current' });
     out[stat] = Object.fromEntries(contributors.filter((c) => c.in_faction !== false).map((c) => [c.id, [c.username, c.value]]));
   }
   return out;
 }
 
-function mvpBoard(now, prev, top = 3) {
-  const medals = ['🥇', '🥈', '🥉', '4.', '5.'];
-  const sections = [];
-  for (const s of MVP_STATS) {
-    const cur = now[s.stat] || {};
-    const old = prev?.[s.stat] || {};
-    const rows = Object.entries(cur)
-      .map(([id, [name, v]]) => ({ id, name, diff: v - (old[id] ? old[id][1] : v) }))
-      .filter((r) => r.diff > 0)
-      .sort((a, b) => b.diff - a.diff)
-      .slice(0, top);
-    if (!rows.length) continue;
-    sections.push(`**${s.title}**\n` + rows.map((r, i) => `${medals[i]} ${r.name} — ${num(r.diff)}${s.unit ? ' ' + s.unit : ''}`).join('\n'));
-  }
-  return sections;
-}
 
 const diffOf = (now, prev, stat, id) => {
   const cur = now[stat]?.[id]; if (!cur) return 0;
@@ -808,12 +785,7 @@ async function weeklyMvp(env) {
   if (!prevRaw) return 0;
   const prev = JSON.parse(prevRaw);
   await postBoards(env, members, now, prev);
-  if (!env.GENERAL_CHANNEL_ID) return 0;
-  const sections = mvpBoard(now, prev);
-  if (!sections.length) return 0;
-  await sendToChannel(env, env.GENERAL_CHANNEL_ID,
-    `# 🏆 MyM Weekly MVPs\n${sections.join('\n\n')}\n\nGreat work everyone, new week starts now! 🔥`);
-  return sections.length;
+  return 2;
 }
 
 async function cmdBoard(env, which) {
@@ -826,14 +798,6 @@ async function cmdBoard(env, which) {
     : `📈 **Levelling this week (under 15)** — since ${ts(prev.at, 'f')}\n\n${levellingBoard(members, now, prev)}`;
 }
 
-async function cmdMvp(env) {
-  const prevRaw = await env.STATE.get('mvp:snapshot');
-  if (!prevRaw) return 'The first weekly snapshot hasn\'t been taken yet. Stats start counting from next Monday.';
-  const prev = JSON.parse(prevRaw);
-  const sections = mvpBoard(await contributorTotals(env), prev, 5);
-  if (!sections.length) return `Nothing yet this week (since ${ts(prev.at, 'f')}).`;
-  return `📊 **This week so far** (since ${ts(prev.at, 'f')})\n\n` + sections.join('\n\n');
-}
 
 // ---------- Scheduler (one cron, every minute) ----------
 
@@ -896,4 +860,4 @@ export default {
 };
 
 // Exported for tests
-export const _test = { levellingBoard, gymBoard, weeklyMvp, mvpBoard, tick, chainWatch, warWatch, newsWatch, memberWatch, BONUS, parseAmount, COMMAND_DEFS, ocIssues, ocSummary, inactiveReport, notInOcReport, chunks, ocAlerts, dailyReport };
+export const _test = { levellingBoard, gymBoard, weeklyMvp, tick, chainWatch, warWatch, newsWatch, memberWatch, BONUS, parseAmount, COMMAND_DEFS, ocIssues, ocSummary, inactiveReport, notInOcReport, chunks, ocAlerts, dailyReport };
