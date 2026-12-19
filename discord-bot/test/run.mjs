@@ -193,7 +193,7 @@ console.log('\nAll tests passed');
   const r = await worker.fetch(new Request('https://bot.example/setup'), env, ctx());
   assert.equal(r.status, 200);
   const put = discordCalls.find((d) => d.method === 'PUT' && d.path === '/api/v10/applications/APP/guilds/G/commands');
-  assert.ok(put && put.body.length === 10);
+  assert.ok(put && put.body.length === 11);
   discordCalls.length = 0;
   await env.STATE.put('commands', 'old');
   let c = ctx(); await worker.scheduled({ scheduledTime: Date.UTC(2026, 11, 19, 10, 30) }, env, c); await c.done();
@@ -447,5 +447,15 @@ const posts = (calls, ch) => calls.filter((d) => d.method === 'POST' && d.path =
   r = await interact('levelling'); assert.match(r.reply, /Bob\*\* \(lvl 14, \+2 🔼\)/);
   members.find((m) => m.id === 2).level = 12; members.find((m) => m.id === 4).level = 14;
   console.log('✓ weekly levelling + gym boards');
+}
+
+// 22. /help
+{
+  let r = await interact('help');
+  assert.equal(r.res.data.flags, 64);
+  assert.match(r.reply, /\/withdraw/); assert.match(r.reply, /\/levelling/); assert.doesNotMatch(r.reply, /Council only/);
+  r = await interact('help', undefined, { roles: ['COUNCIL'] });
+  assert.match(r.reply, /Council only.*\/inactive/s);
+  console.log('✓ help');
 }
 console.log('\nALL TESTS PASSED');

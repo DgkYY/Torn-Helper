@@ -298,8 +298,9 @@ const COMMAND_DEFS = [
   { name: 'faction', description: 'Look up a faction (default: MyM)', options: [{ type: 3, name: 'id', description: 'Faction ID', required: false }] },
   { name: 'levelling', description: 'Under level 15: attacks this week' },
   { name: 'gym', description: 'Level 15+: gym energy this week' },
+  { name: 'help', description: 'List all MyM Bot commands' },
 ];
-const COMMANDS_VERSION = 'v6';
+const COMMANDS_VERSION = 'v7';
 
 async function registerCommands(env) {
   await discord(env, 'PUT', `/applications/${env.DISCORD_APP_ID}/guilds/${env.GUILD_ID}/commands`, COMMAND_DEFS);
@@ -408,7 +409,7 @@ async function handleWithdrawButton(env, interaction, ctx) {
 
 const COMMANDS = { balance: cmdBalance, verify: cmdVerify, oc: cmdOc, inactive: cmdInactive, withdraw: cmdWithdraw,
   request: (env, i) => cmdRequest(env, i), player: (env, i) => cmdPlayer(env, i), faction: (env, i) => cmdFaction(env, i), levelling: (env) => cmdBoard(env, 'levelling'), gym: (env) => cmdBoard(env, 'gym') };
-const EPHEMERAL = new Set(['balance', 'verify', 'inactive', 'withdraw', 'request']);
+const EPHEMERAL = new Set(['balance', 'verify', 'inactive', 'withdraw', 'request', 'help']);
 
 async function runCommand(env, interaction) {
   const name = interaction.data.name;
@@ -786,6 +787,35 @@ async function weeklyMvp(env) {
   const prev = JSON.parse(prevRaw);
   await postBoards(env, members, now, prev);
   return 2;
+}
+
+function cmdHelp(env, interaction) {
+  const lines = [
+    '🤖 **MyM Bot commands**',
+    '',
+    '**Account**',
+    '`/verify` — link your Discord to Torn, get the MyM role and `Name [ID]` nickname',
+    '',
+    '**Money & armory**',
+    '`/balance` — your faction bank balance',
+    '`/withdraw amount:50m` — ask the Council to pay out money (`50m`, `1.5b`, `all`...)',
+    '`/request item:Xanax amount:2 reason:war` — ask the Council for an armory item',
+    '',
+    '**Faction**',
+    '`/oc` — open OCs, empty slots and problems',
+    '`/levelling` — under level 15: attacks this week',
+    '`/gym` — level 15+: gym energy this week',
+    '',
+    '**Lookups**',
+    '`/player player:<ID>` — look up any Torn player',
+    '`/faction id:<ID>` — look up a faction (empty = MyM)',
+  ];
+  if (isCouncil(env, interaction)) {
+    lines.push('', '**Council only**',
+      '`/balance member:<name|ID|all>` — anyone\'s balance',
+      '`/inactive` — inactive members and members not in an OC');
+  }
+  return lines.join('\n');
 }
 
 async function cmdBoard(env, which) {
