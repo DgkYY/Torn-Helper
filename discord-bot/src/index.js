@@ -264,6 +264,22 @@ async function finishLink(env, did, tornId, selfVerify) {
   return (selfVerify ? `✅ Verified as **${me.name}** [${me.id}] — welcome to MyM! 🔥 ` : `✅ Linked <@${did}> to **${me.name}** [${me.id}]. `) + notes.join(' ');
 }
 
+async function cmdChainwatch(env, interaction) {
+  if (!isCouncil(env, interaction)) return 'Only the Council can turn chain alerts on or off.';
+  const o = Object.fromEntries((interaction.data.options || []).map((x) => [x.name, x.value]));
+  if (o.action === 'off') {
+    await env.STATE.delete('chainwatch:until');
+    if (env.CHAIN_CHANNEL_ID) await sendToChannel(env, env.CHAIN_CHANNEL_ID, '⛓️ **Chain alerts OFF.** Thanks for chaining, everyone! 🔥');
+    return '✅ Chain alerts are off.' + ((await env.STATE.get('war:active')) ? ' (They stay on while the ranked war is running.)' : '');
+  }
+  const hours = Math.max(1, Math.min(72, Number(o.hours || 6)));
+  const until = nowSec() + hours * 3600;
+  await env.STATE.put('chainwatch:until', String(until));
+  await postPing(env, env.CHAIN_CHANNEL_ID, env.CHAIN_PING_ROLE_ID || env.MEMBER_ROLE_ID,
+    `⛓️ **CHAIN TIME!** Chain alerts are ON until ${ts(until, 't')} (${ts(until)}). Hit anyone outside MyM, keep the timer alive, and leave bonus hits to the Council's pick! 🔥`);
+  return `✅ Chain alerts are on for ${hours}h (until ${ts(until, 't')}).`;
+}
+
 async function cmdLink(env, interaction) {
   if (!isCouncil(env, interaction)) return 'Only the Council can link accounts. Use `/verify` to link yourself.';
   const o = Object.fromEntries((interaction.data.options || []).map((x) => [x.name, x.value]));
@@ -312,6 +328,14 @@ const COMMAND_DEFS = [
   { name: 'gym', description: 'Level 15+: gym energy this week' },
   { name: 'help', description: 'List all MyM Bot commands' },
   {
+    name: 'chainwatch',
+    description: 'Council: turn chain timer alerts on or off',
+    options: [
+      { type: 3, name: 'action', description: 'on or off', required: true, choices: [{ name: 'on', value: 'on' }, { name: 'off', value: 'off' }] },
+      { type: 4, name: 'hours', description: 'How long to keep alerts on (default 6)', required: false, min_value: 1, max_value: 72 },
+    ],
+  },
+  {
     name: 'link',
     description: 'Council: link a member\'s Discord to their Torn ID by hand',
     options: [
@@ -320,7 +344,7 @@ const COMMAND_DEFS = [
     ],
   },
 ];
-const COMMANDS_VERSION = 'v8';
+const COMMANDS_VERSION = 'v9';
 
 async function registerCommands(env) {
   await discord(env, 'PUT', `/applications/${env.DISCORD_APP_ID}/guilds/${env.GUILD_ID}/commands`, COMMAND_DEFS);
@@ -428,8 +452,8 @@ async function handleWithdrawButton(env, interaction, ctx) {
 }
 
 const COMMANDS = { balance: cmdBalance, verify: cmdVerify, oc: cmdOc, inactive: cmdInactive, withdraw: cmdWithdraw,
-  request: (env, i) => cmdRequest(env, i), player: (env, i) => cmdPlayer(env, i), faction: (env, i) => cmdFaction(env, i), levelling: (env) => cmdBoard(env, 'levelling'), gym: (env) => cmdBoard(env, 'gym'), help: (env, i) => cmdHelp(env, i), link: (env, i) => cmdLink(env, i) };
-const EPHEMERAL = new Set(['balance', 'verify', 'inactive', 'withdraw', 'request', 'help', 'link']);
+  request: (env, i) => cmdRequest(env, i), player: (env, i) => cmdPlayer(env, i), faction: (env, i) => cmdFaction(env, i), levelling: (env) => cmdBoard(env, 'levelling'), gym: (env) => cmdBoard(env, 'gym'), help: (env, i) => cmdHelp(env, i), link: (env, i) => cmdLink(env, i), chainwatch: (env, i) => cmdChainwatch(env, i) };
+const EPHEMERAL = new Set(['balance', 'verify', 'inactive', 'withdraw', 'request', 'help', 'link', 'chainwatch']);
 
 async function runCommand(env, interaction) {
   const name = interaction.data.name;
@@ -512,8 +536,15 @@ async function postPing(env, channelId, roleId, text) {
 const chainLeft = (c) => (c.timeout > 1e9 ? c.timeout - nowSec() : c.timeout);
 
 // Every minute: warn when the chain timer is low, and before bonus hits.
+// Chain alerts are only on while the Council has turned them on (/chainwatch) or a ranked war is running.
+async function chainArmed(env) {
+  const until = Number(await env.STATE.get('chainwatch:until')) || 0;
+  return until > nowSec() || !!(await env.STATE.get('war:active'));
+}
+
 async function chainWatch(env) {
   if (!env.CHAIN_CHANNEL_ID) return null;
+  if (!(await chainArmed(env))) return null;
   const { chain } = await torn(env, '/faction/chain');
   if (!chain || chain.current < 10 || chain.timeout <= 0) return chain;
   const left = chainLeft(chain);
@@ -559,6 +590,7 @@ async function warWatch(env) {
     await postPing(env, env.WAR_CHANNEL_ID, ping, `⏰ **War starts ${ts(w.start)}!** vs ${vs}\nGet online, gear up, full energy. Don't be flying when it starts!`);
   }
   if (w.start <= t) {
+    if (!(await env.STATE.get('war:active'))) await env.STATE.put('war:active', String(w.war_id), { expirationTtl: 900 });
     if (await once(env, `war:start:${w.war_id}`)) {
       await postPing(env, env.WAR_CHANNEL_ID, ping, `🔥 **THE WAR HAS STARTED!** vs ${vs}\nTarget: **${num(w.target)}** lead. Hit hard, hospitalize, never mug!`);
     }
@@ -602,6 +634,7 @@ async function newsWatch(env, chainActive) {
 }
 
 async function warOrChainActive(env, chain) {
+  if (!chain) { try { chain = (await torn(env, '/faction/chain')).chain; } catch { chain = null; } } // alerts may be off
   if (chain && chain.current >= 10 && chain.timeout > 0) return true;
   try {
     const w = (await torn(env, '/faction/wars')).wars?.ranked;
@@ -834,7 +867,8 @@ function cmdHelp(env, interaction) {
     lines.push('', '**Council only**',
       '`/balance member:<name|ID|all>` — anyone\'s balance',
       '`/inactive` — inactive members and members not in an OC',
-      '`/link member:@user torn_id:<ID>` — link someone by hand if `/verify` fails');
+      '`/link member:@user torn_id:<ID>` — link someone by hand if `/verify` fails',
+      '`/chainwatch action:on hours:6` — turn chain timer alerts on (or `off`). Always on during ranked wars');
   }
   return lines.join('\n');
 }

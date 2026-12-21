@@ -193,7 +193,7 @@ console.log('\nAll tests passed');
   const r = await worker.fetch(new Request('https://bot.example/setup'), env, ctx());
   assert.equal(r.status, 200);
   const put = discordCalls.find((d) => d.method === 'PUT' && d.path === '/api/v10/applications/APP/guilds/G/commands');
-  assert.ok(put && put.body.length === 12);
+  assert.ok(put && put.body.length === 13);
   discordCalls.length = 0;
   await env.STATE.put('commands', 'old');
   let c = ctx(); await worker.scheduled({ scheduledTime: Date.UTC(2026, 11, 19, 10, 30) }, env, c); await c.done();
@@ -284,6 +284,10 @@ const posts = (calls, ch) => calls.filter((d) => d.method === 'POST' && d.path =
 // 14. Chain watch: low timer + bonus hold, each once
 {
   env.CHAIN_CHANNEL_ID = 'CHAIN';
+  // not armed -> no alerts even with a low timer
+  fake.chain = { id: 8, current: 50, max: 100, timeout: 20, modifier: 1, cooldown: 0, start: now - 100, end: 0 };
+  assert.equal(posts(await run(at(9, 1)), 'CHAIN').length, 0);
+  await env.STATE.put('chainwatch:until', String(now + 3600));
   fake.chain = { id: 9, current: 97, max: 100, timeout: 45, modifier: 1, cooldown: 0, start: now - 3600, end: 0 };
   let calls = await run(at(10, 1));
   const ch = posts(calls, 'CHAIN');
@@ -296,6 +300,7 @@ const posts = (calls, ch) => calls.filter((d) => d.method === 'POST' && d.path =
   fake.chain = { ...fake.chain, current: 98, timeout: 300 };
   calls = await run(at(10, 3));
   assert.equal(posts(calls, 'CHAIN').length, 0);
+  await env.STATE.delete('chainwatch:until');
   console.log('✓ chain watch');
 }
 
@@ -318,7 +323,7 @@ const posts = (calls, ch) => calls.filter((d) => d.method === 'POST' && d.path =
   w = posts(await run(at(10, 25)), 'WAR');
   assert.equal(w.length, 1); assert.match(w[0].body.content, /WE WON.*900/s);
   assert.equal(posts(await run(at(10, 35)), 'WAR').length, 0);
-  fake.war = null;
+  fake.war = null; await env.STATE.delete('war:active'); // real KV expires it after 15 min
   console.log('✓ war watch');
 }
 
@@ -473,5 +478,37 @@ const posts = (calls, ch) => calls.filter((d) => d.method === 'POST' && d.path =
   r = await interact('link', [{ name: 'member', value: '4445' }, { name: 'torn_id', value: '999999' }], { roles: ['COUNCIL'] });
   assert.match(r.reply, /they're not in MyM/);
   console.log('✓ council /link');
+}
+
+// 24. /chainwatch on/off + auto-on during ranked war
+{
+  fake.chain = { id: 20, current: 30, max: 50, timeout: 30, modifier: 1, cooldown: 0, start: now - 500, end: 0 };
+  assert.equal(posts(await run(at(12, 1)), 'CHAIN').length, 0);
+  let r = await interact('chainwatch', [{ name: 'action', value: 'on' }]);
+  assert.match(r.reply, /Only the Council/);
+  r = await interact('chainwatch', [{ name: 'action', value: 'on' }, { name: 'hours', value: 2 }], { roles: ['COUNCIL'] });
+  assert.match(r.reply, /on for 2h/);
+  const ann = r.calls.find((c) => c.path === '/api/v10/channels/CHAIN/messages');
+  assert.match(ann.body.content, /<@&MYM>.*CHAIN TIME/s);
+  let calls = await run(at(12, 2));
+  assert.ok(posts(calls, 'CHAIN').some((d) => /Chain at 30 — only 30s left/.test(d.body.content)));
+  r = await interact('chainwatch', [{ name: 'action', value: 'off' }], { roles: ['COUNCIL'] });
+  assert.match(r.reply, /Chain alerts are off\.$/);
+  fake.chain = { ...fake.chain, current: 31 };
+  assert.equal(posts(await run(at(12, 3)), 'CHAIN').length, 0);
+  // ranked war running -> armed automatically
+  fake.war = { war_id: 88, start: now - 600, end: null, target: 1000, winner: null,
+    factions: [{ id: 56879, name: 'Meet Your Makers', score: 10, chain: 0 }, { id: 222, name: 'Foes', score: 5, chain: 0 }] };
+  await run(at(12, 5)); // war watch marks war active
+  assert.ok(await env.STATE.get('war:active'));
+  fake.chain = { ...fake.chain, current: 32 };
+  calls = await run(at(12, 6));
+  assert.ok(posts(calls, 'CHAIN').some((d) => /Chain at 32/.test(d.body.content)));
+  r = await interact('chainwatch', [{ name: 'action', value: 'off' }], { roles: ['COUNCIL'] });
+  assert.match(r.reply, /stay on while the ranked war/);
+  fake.war = null; await env.STATE.delete('war:active');
+  r = await interact('help', undefined, { roles: ['COUNCIL'] });
+  assert.match(r.reply, /\/chainwatch/);
+  console.log('✓ chainwatch');
 }
 console.log('\nALL TESTS PASSED');
