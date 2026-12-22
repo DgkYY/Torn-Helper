@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.77
+// @version      1.7.78
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3452,7 +3452,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.77', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.78', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -6196,7 +6196,7 @@
   var GYE_AB = { strength: [1600, 1700], defense: [2100, -600], speed: [1600, 2000], dexterity: [1800, 1500] };
   var GYE_ST = ['strength', 'defense', 'speed', 'dexterity'], gyePend = null, gyeLast = '';
   function gyeBase(stat, S, H) { var ab = GYE_AB[stat]; return S * (1 + 0.07 * (Math.round(Math.log(1 + H / 250) * 10000) / 10000)) + 8 * Math.pow(H, 1.05) + (1 - Math.pow(H / 99999, 2)) * ab[0] + ab[1]; }
-  function gyeSim(stat, k, S, H, E, n) { var tot = 0, i; for (i = 0; i < n; i++) { var d = gyeBase(stat, S, H) / 200000 * E * k; S += d; tot += d; H = Math.max(0, H - E / 2); } return tot; }
+  function gyeSim(stat, k, S, H, E, n) { var tot = 0, i; for (i = 0; i < n; i++) { var d = gyeBase(stat, Math.min(S, 50000000), H) / 200000 * E * k; S += d; tot += d; H = Math.max(0, H - E / 2); } return tot; }
   function gyeNum(t) { return Number(String(t || '').replace(/,/g, '')); }
   function gyeBar() {
     var sb = document.getElementById('sidebar'), tx = sb ? (sb.innerText || '') : '', h = /Happy:\s*([\d,]+)\s*\/\s*([\d,]+)/.exec(tx), e = /Energy:\s*([\d,]+)\s*\/\s*([\d,]+)/.exec(tx);
@@ -7833,10 +7833,10 @@
       if (!sm || !ep) { if (el) el.remove(); continue; }
       var S = gyeNum(sm[1]), E = Number(ep[1]), H = bar.h || 5000;
       if (!k) txt = T('Tahmin için bir antrenman yap ya da gym bilgisini aç', 'Train once or open the gym info to enable the estimate');
-      else if (S > 50000000) txt = T('Tahmin: 50M üstü statta kapalı', 'Estimate off above 50M stat');
       else {
+        var S0 = S; /* gyeSim caps the stat term of the formula at 50M */
         var one = gyeSim(st, k, S, H, E, 1), fmt = function (v) { return Math.round(v).toLocaleString('en-US'); }, full = Math.floor((bar.em || 150) / E), cur = Math.floor(bar.e / E);
-        txt = T('Tahmin: +', 'Estimate: +') + fmt(one) + T(' / antrenman', ' / train') + (cur > 0 ? ' · ' + bar.e + T(' enerji: +', ' energy: +') + fmt(gyeSim(st, k, S, H, E, cur)) : '') + ' · ' + (bar.em || 150) + T(' enerji: +', ' energy: +') + fmt(gyeSim(st, k, S, H, E, full));
+        txt = (S0 > 50000000 ? '~' : '') + T('Tahmin: +', 'Estimate: +') + fmt(one) + T(' / antrenman', ' / train') + (cur > 0 ? ' · ' + bar.e + T(' enerji: +', ' energy: +') + fmt(gyeSim(st, k, S, H, E, cur)) : '') + ' · ' + (bar.em || 150) + T(' enerji: +', ' energy: +') + fmt(gyeSim(st, k, S, H, E, full));
       }
       if (!el) { el = document.createElement('div'); el.className = 'th-gye'; el.style.cssText = 'padding:3px 6px;font:700 11px/1.35 Arial,sans-serif;text-align:center;color:#fbbf24;'; var anchor = li.querySelector('.th-gyl') || li.querySelector('[class*="description___"]'); if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(el, anchor.nextSibling); else li.appendChild(el); }
       if (el.textContent !== txt) el.textContent = txt;
@@ -8205,7 +8205,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.77';
+  var TH_VER = '1.7.78';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
