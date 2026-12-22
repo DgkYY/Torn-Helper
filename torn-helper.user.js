@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.80
+// @version      1.7.81
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3452,7 +3452,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.80', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.81', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -5774,11 +5774,15 @@
     if (!ui.ctr || !/companies\.php/i.test(location.pathname) || !list) { if (old) old.remove(); return; }
     var run = gmGet('ctr-run', null), n = ctrEnabled().length, nTodo = ctrTodo(run).length;
     if (!old) {
-      old = document.createElement('div'); old.id = 'th-ctr'; old.style.cssText = 'position:fixed;top:56px;right:16px;z-index:99990;padding:5px 8px;background:rgba(28,28,28,.96);border:1px solid #3a3a3a;border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.5);';
+      old = document.createElement('div'); old.id = 'th-ctr'; old.style.cssText = 'position:fixed;top:170px;left:0;z-index:99990;padding:4px;background:rgba(28,28,28,.96);border:1px solid #3a3a3a;border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.5);';
       var bt = document.createElement('button'); bt.type = 'button'; bt.className = 'torn-btn'; bt.style.cssText = 'cursor:pointer;';
       bt.addEventListener('click', function () { if (!bt.disabled) { gmSet('ctr-run', { at: Date.now(), n: 0, done: [] }); ctrRun(); } });
       old.appendChild(bt); document.body.appendChild(old); /* fixed on body: Torn re-renders the list after each train, which used to remove/re-insert the button and push rows down */
     }
+    /* pinned in the empty margin right of the employee table; falls back to the screen edge when there is no room */
+    var lr = list.getBoundingClientRect(), bw = old.offsetWidth || 150, lx = lr.right + 8;
+    if (lx + bw > window.innerWidth - 4) lx = window.innerWidth - bw - 4;
+    if (old.style.left !== lx + 'px') old.style.left = lx + 'px';
     var b2 = old.firstChild, txt = T('HEPSİNİ EĞİT', 'TRAIN ALL') + ' (' + n + ')';
     if (b2.textContent !== txt) b2.textContent = txt;
     b2.disabled = !n || ctrBusy; b2.style.opacity = n ? '' : '0.5';
@@ -8205,7 +8209,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.80';
+  var TH_VER = '1.7.81';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
