@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.85
+// @version      1.7.86
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3452,7 +3452,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.85', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.86', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -7204,7 +7204,7 @@
   setInterval(ctwTick, 700);
   /* Snowball Shooter: the picture names (alt) are unreliable (a Santa can be named "grinch2"), so figures are matched by image fingerprint.
      Known: green SHOOT (Grinch) / red DON'T (Santa). Unknown: orange "?" and a small panel to teach it. You still click yourself. */
-  var CTS_USER = gmGet('cts-user', {}), CTS_SEEN = {}, CTS_TAILS = [['wl1z1dr2zziygaaaabjru5erkjggg==', 1], ['bziz0x+nxs5vn6+rh+jaaaaaelftksuqmcc', 0], ['aie9umnmg5lsaaaaaelftksuqmcc', 1], ['rdwl4ibxlwp8pu2f7hzafa00aaaaasuvork5cyii=', 1], ['wv9p8bgdusorpgvsuaaaaasuvork5cyii=', 1]];
+  var CTS_USER = gmGet('cts-user', {}), CTS_SEEN = {}, CTS_TAILS = [['wl1z1dr2zziygaaaabjru5erkjggg==', 1], ['bziz0x+nxs5vn6+rh+jaaaaaelftksuqmcc', 0], ['aie9umnmg5lsaaaaaelftksuqmcc', 1], ['rdwl4ibxlwp8pu2f7hzafa00aaaaasuvork5cyii=', 1], ['wv9p8bgdusorpgvsuaaaaasuvork5cyii=', 1], ['ln+r8nkj0jh8reggaaaabjru5erkjggg==', 1]];
   if (!CTS_USER || typeof CTS_USER !== 'object') CTS_USER = {};
   function ctsVal(src, h) {
     var v = CTS_USER[h]; if (v !== undefined) return v;
@@ -7234,7 +7234,10 @@
     }
     for (i = 0; i < btns.length; i++) {
       bt = btns[i]; im = bt.querySelector('img[class*="mainImage"]') || bt.querySelector('img'); src = im ? String(im.getAttribute('src') || '') : ''; if (!src) continue;
-      h = cclHash(src); v = ctsVal(src, h); st = v === 1 ? 'grinch' : v === 0 ? 'santa' : 'unk';
+      h = cclHash(src); v = ctsVal(src, h);
+      /* every figure reported so far is named the other way round (santaN = Grinch, grinchN = Santa), so the name is used as the default when the picture is not known yet; taught pictures win */
+      if (v === undefined) { var nm = String(im.getAttribute('alt') || '').toLowerCase(); if (nm.indexOf('santa') >= 0 && nm.indexOf('grinch') < 0) v = 1; else if (nm.indexOf('grinch') >= 0 && nm.indexOf('santa') < 0) v = 0; }
+      st = v === 1 ? 'grinch' : v === 0 ? 'santa' : 'unk';
       if (st === 'unk') CTS_SEEN[h] = src;
       if (bt.getAttribute('data-th-cts') === st + h) continue;
       var ol = bt.querySelector('.th-cts-l'); if (ol) ol.remove();
@@ -8241,7 +8244,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.85';
+  var TH_VER = '1.7.86';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
