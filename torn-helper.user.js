@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.86
+// @version      1.7.87
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3452,7 +3452,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.86', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.87', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -7204,7 +7204,7 @@
   setInterval(ctwTick, 700);
   /* Snowball Shooter: the picture names (alt) are unreliable (a Santa can be named "grinch2"), so figures are matched by image fingerprint.
      Known: green SHOOT (Grinch) / red DON'T (Santa). Unknown: orange "?" and a small panel to teach it. You still click yourself. */
-  var CTS_USER = gmGet('cts-user', {}), CTS_SEEN = {}, CTS_TAILS = [['wl1z1dr2zziygaaaabjru5erkjggg==', 1], ['bziz0x+nxs5vn6+rh+jaaaaaelftksuqmcc', 0], ['aie9umnmg5lsaaaaaelftksuqmcc', 1], ['rdwl4ibxlwp8pu2f7hzafa00aaaaasuvork5cyii=', 1], ['wv9p8bgdusorpgvsuaaaaasuvork5cyii=', 1], ['ln+r8nkj0jh8reggaaaabjru5erkjggg==', 1]];
+  var CTS_USER = gmGet('cts-user', {}), CTS_SWAP = gmGet('cts-swap', true) !== false, CTS_SEEN = {}, CTS_TAILS = [['wl1z1dr2zziygaaaabjru5erkjggg==', 1], ['bziz0x+nxs5vn6+rh+jaaaaaelftksuqmcc', 0], ['aie9umnmg5lsaaaaaelftksuqmcc', 1], ['rdwl4ibxlwp8pu2f7hzafa00aaaaasuvork5cyii=', 1], ['wv9p8bgdusorpgvsuaaaaasuvork5cyii=', 1], ['ln+r8nkj0jh8reggaaaabjru5erkjggg==', 1]];
   if (!CTS_USER || typeof CTS_USER !== 'object') CTS_USER = {};
   function ctsVal(src, h) {
     var v = CTS_USER[h]; if (v !== undefined) return v;
@@ -7214,17 +7214,18 @@
   function ctsPanel(on) {
     var b = document.getElementById('th-cts-b');
     var ks = Object.keys(CTS_SEEN).filter(function (k) { return CTS_USER[k] === undefined; });
-    if (!on || (!ks.length && !Object.keys(CTS_USER).length)) { if (b) b.remove(); return; }
+    if (!on) { if (b) b.remove(); return; }
     if (!b) { b = document.createElement('div'); b.id = 'th-cts-b'; b.style.cssText = 'position:fixed;top:70px;left:8px;z-index:100001;max-width:250px;background:#1f2937;border:1px solid #22c55e;border-radius:8px;padding:8px 10px;color:#e5e7eb;font:12px/1.4 Arial,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.6)'; document.body.appendChild(b); }
-    var hh = '<div style="color:#86efac;font-weight:bold;margin-bottom:3px">Snowball Shooter</div>' +
+    var hh = '<div style="color:#86efac;font-weight:bold;margin-bottom:3px">Snowball Shooter</div><button type="button" id="th-cts-sw" style="cursor:pointer;margin-bottom:4px;width:100%;background:#374151;color:#f9fafb;border:1px solid #4b5563;border-radius:5px;padding:4px">\u21C4 ' + T('SHOOT / DON\'T ters çevir: ', 'Swap SHOOT / DON\'T: ') + (CTS_SWAP ? T('AÇIK', 'ON') : T('KAPALI', 'OFF')) + '</button>' +
       (ks.length ? '<div style="color:#9ca3af">' + T('Turuncu "?" figürleri tanımıyorum. Her biri için Grinch (vur) ya da Noel Baba (vurma) seç, kaydedilir.', 'I do not know the orange "?" figures yet. Pick Grinch (shoot) or Santa (do not shoot) for each; it is saved.') + '</div><div style="max-height:52vh;overflow:auto;margin-top:4px">' +
         ks.map(function (k) { return '<div style="display:flex;align-items:center;gap:5px;margin:3px 0"><img src="' + CTS_SEEN[k].replace(/"/g, '') + '" style="width:44px;height:44px;object-fit:contain;background:#374151;border-radius:4px"><button type="button" data-cts="' + k + '" data-v="1" style="cursor:pointer;background:#166534;color:#fff;border:0;border-radius:5px;padding:4px 7px">Grinch</button><button type="button" data-cts="' + k + '" data-v="0" style="cursor:pointer;background:#7f1d1d;color:#fff;border:0;border-radius:5px;padding:4px 7px">' + T('Noel Baba', 'Santa') + '</button></div>'; }).join('') + '</div>'
         : '<div style="color:#9ca3af">' + T('Tüm figürler tanınıyor.', 'All figures are known.') + '</div>') +
       (Object.keys(CTS_USER).length ? '<button type="button" id="th-cts-cp" style="margin-top:4px;width:100%;cursor:pointer;background:#374151;color:#f9fafb;border:1px solid #4b5563;border-radius:5px;padding:4px">' + T('Öğrendiklerimi kopyala', 'Copy what I taught') + '</button>' : '');
     if (b.getAttribute('data-h') === hh) return;
     b.setAttribute('data-h', hh); b.innerHTML = hh;
+    var sw = b.querySelector('#th-cts-sw'); if (sw) sw.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); CTS_SWAP = !CTS_SWAP; gmSet('cts-swap', CTS_SWAP); document.querySelectorAll('[data-th-cts]').forEach(function (e) { e.removeAttribute('data-th-cts'); }); ctsTick(); });
     var cp = b.querySelector('#th-cts-cp'); if (cp) cp.addEventListener('click', function () { try { GM_setClipboard(JSON.stringify(CTS_USER)); } catch (e) {} this.textContent = T('Kopyalandı', 'Copied'); });
-    b.querySelectorAll('button[data-cts]').forEach(function (x) { x.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); CTS_USER[x.getAttribute('data-cts')] = Number(x.getAttribute('data-v')); gmSet('cts-user', CTS_USER); ctsTick(); }); });
+    b.querySelectorAll('button[data-cts]').forEach(function (x) { x.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); CTS_USER[x.getAttribute('data-cts')] = CTS_SWAP ? 1 - Number(x.getAttribute('data-v')) : Number(x.getAttribute('data-v')); gmSet('cts-user', CTS_USER); ctsTick(); }); });
   }
   function ctsTick() {
     var on = ui.ctn && /\/christmas_town\.php/i.test(location.pathname), btns = on ? document.querySelectorAll('[class*="moving-block"] button[class*="figureWrapper"]') : [], i, bt, im, src, h, v, st, old = document.querySelectorAll('[data-th-cts]');
@@ -7237,6 +7238,7 @@
       h = cclHash(src); v = ctsVal(src, h);
       /* every figure reported so far is named the other way round (santaN = Grinch, grinchN = Santa), so the name is used as the default when the picture is not known yet; taught pictures win */
       if (v === undefined) { var nm = String(im.getAttribute('alt') || '').toLowerCase(); if (nm.indexOf('santa') >= 0 && nm.indexOf('grinch') < 0) v = 1; else if (nm.indexOf('grinch') >= 0 && nm.indexOf('santa') < 0) v = 0; }
+      if (CTS_SWAP && v !== undefined) v = 1 - v;
       st = v === 1 ? 'grinch' : v === 0 ? 'santa' : 'unk';
       if (st === 'unk') CTS_SEEN[h] = src;
       if (bt.getAttribute('data-th-cts') === st + h) continue;
@@ -8244,7 +8246,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.86';
+  var TH_VER = '1.7.87';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
