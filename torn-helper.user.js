@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.81
+// @version      1.7.82
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3452,7 +3452,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.81', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.82', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -7455,7 +7455,8 @@
   var xmCv = null, xmTm = 0, xmFl = [];
   function xmasPage(on) {
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!on || reduce) { if (xmCv) { clearInterval(xmTm); xmCv.remove(); xmCv = null; } return; }
+    /* snowfall over the Torn page removed on request: always clean up, never draw */
+    if (true || !on || reduce) { if (xmCv) { clearInterval(xmTm); xmCv.remove(); xmCv = null; } var oc = document.getElementById('th-xms-cv'); if (oc) oc.remove(); return; }
     if (xmCv) return;
     xmCv = document.createElement('canvas'); xmCv.id = 'th-xms-cv';
     xmCv.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2147482000;opacity:.85';
@@ -7514,11 +7515,12 @@
     }
     if (!bar && shell) { bar = document.createElement('div'); bar.id = 'xm-bar'; bar.className = 'xm-bar'; shell.insertBefore(bar, shell.firstChild); }
     if (bar) bar.textContent = '\uD83C\uDF84 ' + T('Mutlu Noeller ve Mutlu Yıllar!', 'Merry Christmas & Happy New Year!') + ' \uD83C\uDF86';
-    if (!sn) {
+    if (false && !sn) {
       sn = document.createElement('div'); sn.id = 'xm-snow'; var h = '', k;
       for (k = 0; k < 16; k++) h += '<span style="left:' + Math.round(Math.random() * 100) + '%;font-size:' + (10 + Math.round(Math.random() * 12)) + 'px;animation-duration:' + (7 + Math.round(Math.random() * 9)) + 's;animation-delay:-' + Math.round(Math.random() * 12) + 's">\u2744</span>';
       sn.innerHTML = h; root.appendChild(sn);
     }
+    if (sn) sn.remove();
     xmasPage(true); xmArtLoad();
   }
   setTimeout(xmasApply, 1500); setInterval(xmasApply, 600000); document.addEventListener('th-lang', function () { setTimeout(xmasApply, 50); });
@@ -8209,7 +8211,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.81';
+  var TH_VER = '1.7.82';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
