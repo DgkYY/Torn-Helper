@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.82
+// @version      1.7.83
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3452,7 +3452,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.82', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.83', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -7208,7 +7208,7 @@
     if (!on || !btns.length) { for (i = 0; i < old.length; i++) { old[i].style.outline = ''; old[i].style.filter = ''; var lb = old[i].querySelector('.th-cts-l'); if (lb) lb.remove(); old[i].removeAttribute('data-th-cts'); } return; }
     for (i = 0; i < btns.length; i++) {
       bt = btns[i]; if (bt.getAttribute('data-th-cts')) continue;
-      im = bt.querySelector('img[class*="mainImage"]') || bt.querySelector('img[alt]'); alt = (String((im && im.getAttribute('alt')) || '') + ' ' + String((im && im.getAttribute('src')) || '').split('/').pop() + ' ' + String(bt.getAttribute('aria-label') || '')).toLowerCase(); san = alt.indexOf('santa') >= 0 && alt.indexOf('grinch') < 0; bt.title = alt.trim();
+      im = bt.querySelector('img[class*="mainImage"]') || bt.querySelector('img[alt]'); alt = (String((im && im.getAttribute('alt')) || '') + ' ' + String((im && im.getAttribute('src')) || '').split('/').pop() + ' ' + String(bt.getAttribute('aria-label') || '')).toLowerCase(); san = alt.indexOf('santa') >= 0 && alt.indexOf('grinch') < 0;
       var col = san ? '#ef4444' : '#22c55e';
       bt.setAttribute('data-th-cts', san ? 'santa' : 'grinch'); bt.style.outline = '3px solid ' + col; bt.style.filter = 'drop-shadow(0 0 8px ' + col + ')';
       var l = document.createElement('span'); l.className = 'th-cts-l'; l.textContent = san ? '\u2716 ' + T('VURMA', "DON'T") : '\u2714 ' + T('VUR', 'SHOOT');
@@ -8211,7 +8211,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.82';
+  var TH_VER = '1.7.83';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
