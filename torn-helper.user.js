@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.88
+// @version      1.7.89
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3452,7 +3452,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.88', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.89', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -6941,29 +6941,56 @@
     }
     o.rate = r; return Math.max(1000, Math.round(o.max - r * o.ageD));
   }
+  var rcrPool = [], rcrPoolAt = 0;
+  async function rcrFfPool(o) {
+    var fk = ''; try { fk = LS.getItem('torn-ff-key-v1') || keyOk(); } catch (e) {}
+    if (!fk) return 0;
+    var lo = Math.max(1, o.minLvl || 1), hi = Math.max(lo, Math.min(100, o.maxLvl || lo)), have = {}, add = 0, lv, err = '';
+    rcrPool.forEach(function (x) { have[x] = 1; });
+    for (lv = lo; lv <= hi && !rcrStop; lv++) {
+      rcrStatus(T('FF Scouter\'dan seviye ', 'Asking FF Scouter for level ') + lv + T(' adayları isteniyor…', ' candidates…'), false);
+      try {
+        var u = 'https://ffscouter.com/api/v1/get-targets?key=' + encodeURIComponent(fk) + '&minlevel=' + lv + '&maxlevel=' + lv + '&maxff=100&inactiveonly=0&factionless=1&limit=50';
+        var r = await gmFetch(u), j = await r.json(), ls = Array.isArray(j) ? j : (j && (j.targets || j.list || j.contacts)) || null;
+        if (!Array.isArray(ls)) { err = (j && (j.error || j.message)) ? String(j.error || j.message) : 'HTTP ' + r.status; if (r.status === 429) break; continue; }
+        ls.forEach(function (it) {
+          var id = String((it && (it.player_id != null ? it.player_id : it.id)) || '').replace(/\D/g, '');
+          if (id && !have[id] && !o.sent[id]) { have[id] = 1; rcrPool.push(id); add++; }
+        });
+      } catch (e) { err = e && e.message ? e.message : 'error'; }
+      await mfSleep(300);
+    }
+    for (var i = rcrPool.length - 1; i > 0; i--) { var k = Math.floor(Math.random() * (i + 1)), t = rcrPool[i]; rcrPool[i] = rcrPool[k]; rcrPool[k] = t; }
+    rcrPoolAt = Date.now();
+    if (!add && err) rcrStatus(T('FF Scouter liste vermedi (', 'FF Scouter gave no list (') + err + T('). Rastgele taramaya geçiliyor.', '). Falling back to random scan.'), true);
+    return add;
+  }
   async function rcrScan(n, target) {
     if (rcrBusy) return;
     if (!keyOk()) { rcrStatus(T('Önce API anahtarını kaydet (Torn-Helper ana ekranı).', 'Save your API key first (Torn-Helper home screen).'), true); return; }
     rcrBusy = true; rcrStop = false; await rcrSync(true);
-    var o = rcrLoad(), done = 0, found = 0, rj = { none: 0, x: 0, f: 0, l: 0, a: 0, i: 0, s: 0 }, sid = Number((document.querySelector('#th-rcr-pn .th-rcr-sid') || {}).value) || 0;
+    var o = rcrLoad(), usePool = false, done = 0, found = 0, rj = { none: 0, x: 0, f: 0, l: 0, a: 0, i: 0, s: 0 }, sid = Number((document.querySelector('#th-rcr-pn .th-rcr-sid') || {}).value) || 0;
     try {
       if (sid > 0) { o.next = sid; o.max = Math.max(o.max || 0, sid); }
-      if (o.rnd && !o.max) { rcrStatus(T('En yeni hesap ID\'si aranıyor…', 'Looking for the newest account ID…'), false); o.max = await rcrFindMax(o.max); rcrSave(o); }
-      if (o.rnd && o.ageD > 0 && o.max && (!o.lo || o.loD !== o.ageD || Date.now() - (o.loAt || 0) > 21600000)) {
+      else if (!rcrPool.length || Date.now() - rcrPoolAt > 1800000) { rcrPool = []; await rcrFfPool(o); o = rcrLoad(); }
+      usePool = rcrPool.length > 0;
+      if (!usePool && o.rnd && !o.max) { rcrStatus(T('En yeni hesap ID\'si aranıyor…', 'Looking for the newest account ID…'), false); o.max = await rcrFindMax(o.max); rcrSave(o); }
+      if (!usePool && o.rnd && o.ageD > 0 && o.max && (!o.lo || o.loD !== o.ageD || Date.now() - (o.loAt || 0) > 21600000)) {
         rcrStatus(T('Hesap yaşı aralığı hesaplanıyor…', 'Working out the account age range…'), false);
         var lo0 = await rcrEstLo(o), rt0 = o.rate; o = rcrLoad(); o.rate = rt0; o.lo = lo0 || 0; o.loD = o.ageD; o.loAt = Date.now(); rcrSave(o);
       }
-      if (!o.rnd && !o.next) {
+      if (!usePool && !o.rnd && !o.next) {
         rcrStatus(T('En yeni hesap ID\'si aranıyor…', 'Looking for the newest account ID…'), false);
         o.max = await rcrFindMax(o.max); o.next = o.max; rcrSave(o);
       }
-      while (done < n && !rcrStop && !(target && found >= target) && (o.rnd || o.next > 1)) {
-        var id = o.next, p;
-        if (o.rnd) { for (var tr = 0; tr < 8; tr++) { id = o.ageD > 0 && o.lo ? o.lo + Math.floor(Math.random() * (o.max - o.lo + 1)) : Math.max(1, Math.floor(o.max - o.max * Math.pow(Math.random(), 3))); if (!o.sent[id] && !rcrTried[id]) break; } rcrTried[id] = 1; }
+      while (done < n && !rcrStop && !(target && found >= target) && (rcrPool.length || (!usePool && (o.rnd || o.next > 1)))) {
+        var id = o.next, p, fromPool = false;
+        if (rcrPool.length) { id = rcrPool.pop(); fromPool = true; }
+        else if (o.rnd) { for (var tr = 0; tr < 8; tr++) { id = o.ageD > 0 && o.lo ? o.lo + Math.floor(Math.random() * (o.max - o.lo + 1)) : Math.max(1, Math.floor(o.max - o.max * Math.pow(Math.random(), 3))); if (!o.sent[id] && !rcrTried[id]) break; } rcrTried[id] = 1; }
         try { p = await rcrProf(id); }
-        catch (e3) { if (e3 && e3.message === 'rate' && !rcrStop) { rcrStatus(T('Torn istek bütçesi dolu, bekleniyor…', 'Waiting for the request budget…'), false); await mfSleep(8000); continue; } throw e3; }
+        catch (e3) { if (e3 && e3.message === 'rate' && !rcrStop) { if (fromPool) rcrPool.push(id); rcrStatus(T('Torn istek bütçesi dolu, bekleniyor…', 'Waiting for the request budget…'), false); await mfSleep(8000); continue; } throw e3; }
         if (done % 5 === 4) await rcrSync(false);
-        done++; o = rcrLoad(); if (!o.rnd) o.next = Math.min(o.next || id, id - 1);
+        done++; o = rcrLoad(); if (!o.rnd && !fromPool) o.next = Math.min(o.next || id, id - 1);
         if (!p) rj.none++; else if (rcrOk(p, o)) { o.list.push(p); found++; } else rj[rcrWhy] = (rj[rcrWhy] || 0) + 1;
         rcrSave(o); rcrRender();
         rcrStatus(T('Taranan: ', 'Scanned: ') + done + '/' + n + ' · ID ' + id + ' · ' + T('bulunan: ', 'found: ') + found + ' · ' + T('elenen', 'skipped') + ' → ' + T('yok ', 'missing ') + rj.none + ', faction ' + rj.f + ', ' + T('seviye ', 'level ') + rj.l + ', ' + T('yaş ', 'age ') + rj.a + ', ' + T('aktiflik ', 'activity ') + rj.i, false);
@@ -8248,7 +8275,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.88';
+  var TH_VER = '1.7.89';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
