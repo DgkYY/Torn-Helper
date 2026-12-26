@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.91
+// @version      1.7.92
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3452,7 +3452,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.91', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.92', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -6941,12 +6941,10 @@
     }
     o.rate = r; return Math.max(1000, Math.round(o.max - r * o.ageD));
   }
-  var RCR_SKIP_MS = 3 * 86400000;
   function rcrSkipPrune(o) {
-    var k, n = 0, now = Date.now(), sk = o.skip || {}, ks;
-    for (k in sk) if (now - sk[k] > RCR_SKIP_MS) delete sk[k];
+    var sk = o.skip || {}, ks;
     ks = Object.keys(sk);
-    if (ks.length > 20000) { ks.sort(function (a, b) { return sk[a] - sk[b]; }); ks.slice(0, ks.length - 20000).forEach(function (x) { delete sk[x]; }); }
+    if (ks.length > 60000) { ks.sort(function (a, b) { return sk[a] - sk[b]; }); ks.slice(0, ks.length - 60000).forEach(function (x) { delete sk[x]; }); }
     o.skip = sk; return o;
   }
   var rcrPool = [], rcrPoolAt = 0;
@@ -8286,7 +8284,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.91';
+  var TH_VER = '1.7.92';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
