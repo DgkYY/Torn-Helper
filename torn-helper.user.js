@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.89
+// @version      1.7.90
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3452,7 +3452,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.89', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.90', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -6874,7 +6874,7 @@
     return T(dd + ' gün önce', dd + ' d ago');
   }
   async function rcrProf(id) {
-    var j = await prApi('user/' + id + '/profile', 92), er = j && j.error;
+    var j = await prApi('user/' + id + '/profile', 70), er = j && j.error;
     if (er) {
       var c = Number(er.code);
       if (c === 6 || c === 7) return null;
@@ -6988,7 +6988,7 @@
         if (rcrPool.length) { id = rcrPool.pop(); fromPool = true; }
         else if (o.rnd) { for (var tr = 0; tr < 8; tr++) { id = o.ageD > 0 && o.lo ? o.lo + Math.floor(Math.random() * (o.max - o.lo + 1)) : Math.max(1, Math.floor(o.max - o.max * Math.pow(Math.random(), 3))); if (!o.sent[id] && !rcrTried[id]) break; } rcrTried[id] = 1; }
         try { p = await rcrProf(id); }
-        catch (e3) { if (e3 && e3.message === 'rate' && !rcrStop) { if (fromPool) rcrPool.push(id); rcrStatus(T('Torn istek bütçesi dolu, bekleniyor…', 'Waiting for the request budget…'), false); await mfSleep(8000); continue; } throw e3; }
+        catch (e3) { if (e3 && e3.wait && !rcrStop) { if (fromPool) rcrPool.push(id); for (var w = 60; w > 0 && !rcrStop; w--) { rcrStatus(T('Torn istek sınırı, ', 'Torn rate limit, ') + w + T(' sn bekleniyor… (taranan ', ' s wait… (scanned ') + done + T(', bulunan ', ', found ') + found + T('; elenen: faction ', '; skipped: faction ') + rj.f + T(', seviye ', ', level ') + rj.l + T(', yaş ', ', age ') + rj.a + T(', aktiflik ', ', activity ') + rj.i + ')', false); await mfSleep(1000); } continue; } if (e3 && e3.message === 'rate' && !rcrStop) { if (fromPool) rcrPool.push(id); rcrStatus(T('Torn istek bütçesi dolu, bekleniyor…', 'Waiting for the request budget…'), false); await mfSleep(8000); continue; } throw e3; }
         if (done % 5 === 4) await rcrSync(false);
         done++; o = rcrLoad(); if (!o.rnd && !fromPool) o.next = Math.min(o.next || id, id - 1);
         if (!p) rj.none++; else if (rcrOk(p, o)) { o.list.push(p); found++; } else rj[rcrWhy] = (rj[rcrWhy] || 0) + 1;
@@ -8275,7 +8275,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.89';
+  var TH_VER = '1.7.90';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
