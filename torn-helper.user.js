@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.92
+// @version      1.7.93
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -2651,49 +2651,6 @@
     });
     return { total: total, parts: parts, miss: miss };
   }
-  function payDone() { return (oc.done || []).slice(0, 8); }
-  async function payOcPrice() {
-    var list = payDone(), need = [];
-    list.forEach(function (c) { var id = String(c.id); if (!payVal.oc[id]) { var rw = ocReward(c); rw.items.forEach(function (i) { need.push(i); }); } });
-    if (need.length) {
-      var seen = {}, uniq = need.filter(function (i) { if (seen[i.id]) return false; seen[i.id] = 1; return true; });
-      var prices = await payPriceItems(uniq);
-      list.forEach(function (c) { var id = String(c.id); if (!payVal.oc[id]) payVal.oc[id] = payWorth(ocReward(c), prices); });
-    } else list.forEach(function (c) { var id = String(c.id); if (!payVal.oc[id]) payVal.oc[id] = payWorth(ocReward(c), {}); });
-  }
-  function payOcRender() {
-    var pane = root.querySelector('#view-fac .fpane[data-pane="oc"]'); if (!pane) return;
-    var box = pane.querySelector('.pay-oc');
-    if (!box) { box = document.createElement('div'); box.className = 'pay-oc'; var lst = $('oc-list'); lst.parentNode.insertBefore(box, lst); }
-    if (!oc.at) { box.innerHTML = ''; return; }
-    var list = payDone();
-    var h = '<section class="panel" style="margin-bottom:10px"><h2>' + TT('Biten OC\'ler ve ödeme dağıtımı', 'Finished OCs and payout split') + '</h2>' +
-      '<div class="row-form"><label class="field f-num"><span>' + TT('Faction payı (%)', 'Faction share (%)') + '</span><input id="pay-ocpct" class="mono" type="text" inputmode="decimal" autocomplete="off" value="' + esc(pay.ocPct) + '"></label></div>' +
-      '<p class="hint" style="margin-top:0">' + TT('Ödül değeri, Quick Market ile aynı Item Market en ucuz ilan fiyatından hesaplanır. Kalan tutar OC\'ye katılanlara eşit bölünür. Gönder tuşu seni faction Controls › Give to User sayfasına götürür; oyuncuyu seçip "Add to balance" ile tutarı bakiyesine sen eklersin. Ödeme algılanınca (ya da Ödendi\'ye basınca) Discord kanalına yazılır.',
-        'Reward value uses the cheapest Item Market listing (the same number Quick Market shows). What is left is split equally between the members of that OC. The Send button opens faction Controls › Give to User; pick the member and use "Add to balance" yourself. Once the payment is detected (or you press Paid) it is posted to the Discord channel.') + '</p></section>';
-    if (!list.length) h += '<div class="fcard"><div class="frow dim">' + TT('Ödül bilgisi olan biten OC yok.', 'No finished OC with reward data.') + '</div></div>';
-    list.forEach(function (c) {
-      var id = String(c.id), rw = ocReward(c), val = payVal.oc[id], st = pay.oc[id] || {}, mem = ocMembers(c);
-      var when = c.executed_at ? new Date(c.executed_at * 1000).toLocaleString(loc()) : '';
-      h += '<div class="fcard" data-oc="' + esc(id) + '"><h3>' + esc(c.name || 'Crime') + ' <span class="chip ' + (/fail/i.test(c.status || '') ? 'warn' : 'ok') + '">' + esc(c.status || '') + '</span> <span class="dim" style="font-weight:400;font-size:12px">' + esc(when) + '</span></h3>';
-      if (!val) { h += '<div class="frow dim">' + TT('Ödül değeri hesaplanıyor…', 'Calculating reward value…') + '</div></div>'; return; }
-      var total = val.total, keep = Math.round(total * pay.ocPct / 100), dist = total - keep, n = mem.length, per = n ? Math.floor(dist / n) : 0;
-      h += '<div class="frow dim">' + TT('Ödül: ', 'Reward: ') + (rw.money ? money(rw.money) + (val.parts.length ? ' + ' : '') : '') + esc(val.parts.join(' + ')) + ' = <b>' + money(total) + '</b></div>' +
-        '<div class="frow dim">' + TT('Faction\'da kalan', 'Faction keeps') + ' ' + esc(pay.ocPct) + '% = ' + money(keep) + ' · ' + TT('Dağıtılacak', 'To distribute') + ' <b>' + money(dist) + '</b> · ' + n + ' × <b>' + money(per) + '</b>' + (val.miss ? ' · <span style="color:#fbbf24">' + TT('bazı ürünlerin fiyatı bulunamadı', 'some items have no price') + '</span>' : '') + '</div>';
-      mem.forEach(function (u) {
-        var paid = st.paid && st.paid[u], sent = st.sent && st.sent[u];
-        h += '<div class="frow" data-uid="' + esc(u) + '" data-per="' + per + '"><span class="nm">' + esc(memName(u)) + '</span><span class="dim mono">' + money(per) + '</span>' +
-          '<a class="link" data-pay="oc-send" href="' + esc(PAY_URL) + '" target="_blank" rel="noopener noreferrer">' + TT('Gönder', 'Send') + '</a>' +
-          '<button type="button" class="link" data-pay="oc-copy">' + TT('Tutarı kopyala', 'Copy amount') + '</button>' +
-          (paid ? '' : '<button type="button" class="link" data-pay="oc-paid">' + TT('Ödendi', 'Paid') + '</button>') +
-          '<span class="chip ' + (paid ? 'ok' : sent ? 'warn' : '') + '">' + (paid ? TT('ödendi', 'paid') : sent ? TT('bekleniyor…', 'waiting…') : TT('bekliyor', 'pending')) + '</span></div>';
-      });
-      h += '</div>';
-    });
-    box.innerHTML = h;
-    var inp = $('pay-ocpct');
-    if (inp) inp.addEventListener('change', function () { pay.ocPct = payPct(inp.value, pay.ocPct); paySave(); payOcRender(); });
-  }
   /* War rewards from the ranked war report */
   function warRewards(j, fid) {
     var best = null;
@@ -2746,13 +2703,6 @@
   function payFirst(o, ks) { for (var i = 0; i < ks.length; i++) if (o && o[ks[i]] != null) return o[ks[i]]; return null; }
   function payPending() {
     var out = [];
-    Object.keys(pay.oc).forEach(function (id) {
-      var st = pay.oc[id], c = (oc.done || []).filter(function (x) { return String(x.id) === id; })[0], val = payVal.oc[id];
-      if (!c || !val) return;
-      var mem = ocMembers(c), per = mem.length ? Math.floor((val.total - Math.round(val.total * pay.ocPct / 100)) / mem.length) : 0;
-      Object.keys(st.sent || {}).forEach(function (u) { if (!(st.paid && st.paid[u]) && mem.indexOf(u) > -1) out.push({ kind: 'oc', key: id, uid: u, amt: per, since: st.sent[u], name: memName(u), ref: c.name || 'OC' }); });
-      Object.keys((st.paid || {})).forEach(function (u) { if (st.paid[u] && st.paid[u].post === false) out.push({ kind: 'oc', key: id, uid: u, amt: st.paid[u].amt, retry: true, name: memName(u), ref: c.name || 'OC' }); });
-    });
     Object.keys(pay.war.sent || {}).forEach(function (k) {
       var r = fac.rows[k]; if (!r || fac.paid[k]) return;
       out.push({ kind: 'war', key: k, uid: r.id, amt: facAmt(r), since: pay.war.sent[k], name: r.name || ('#' + r.id), ref: fac.war ? 'War #' + fac.war : 'War' });
@@ -2785,8 +2735,7 @@
             return String(rc) === String(p.uid) && am >= p.amt && p.amt > 0 && (!ts || ts >= p.since - 120000) && /send|sent|money|balance|vault|give|gave/i.test(t);
           })[0];
           if (!hit) return;
-          if (p.kind === 'oc') { var st = pay.oc[p.key]; st.paid = st.paid || {}; st.paid[p.uid] = { ts: Date.now(), amt: p.amt, post: false }; }
-          else { fac.paid[p.key] = true; delete pay.war.sent[p.key]; p.war = true; }
+          fac.paid[p.key] = true; delete pay.war.sent[p.key]; p.war = true;
           p.found = true;
         });
         saveFac(); paySave();
@@ -2794,31 +2743,14 @@
       var all = pend.filter(function (p) { return p.found || p.retry; });
       for (var i = 0; i < all.length; i++) {
         var p = all[i], r = await payPost(p);
-        if (p.kind === 'oc') { var s2 = pay.oc[p.key]; if (s2 && s2.paid && s2.paid[p.uid]) s2.paid[p.uid].post = r === null ? true : r; }
         if (i < all.length - 1) await new Promise(function (r2) { setTimeout(r2, 700); });
       }
-      paySave(); renderFac(); payOcRender();
+      paySave(); renderFac();
     } catch (e) { if (manual) say('oc-msg', e.message || String(e), true); }
     payBusy = false;
   }
   function payBind() {
     payLoad();
-    var ocPane = root.querySelector('#view-fac .fpane[data-pane="oc"]');
-    ocPane.addEventListener('click', function (ev) {
-      var bt = ev.target.closest('button[data-pay]');
-      if (bt) {
-        var rw0 = bt.closest('[data-uid]'), cd0 = bt.closest('[data-oc]'); if (!rw0 || !cd0) return;
-        var id0 = cd0.getAttribute('data-oc'), u0 = rw0.getAttribute('data-uid'), per0 = Number(rw0.getAttribute('data-per')) || 0;
-        if (bt.getAttribute('data-pay') === 'oc-copy') { copyText(String(per0)); return; }
-        var st0 = pay.oc[id0] = pay.oc[id0] || { sent: {}, paid: {} }; st0.paid = st0.paid || {};
-        st0.paid[u0] = { ts: Date.now(), amt: per0, post: false }; paySave(); payOcRender(); payCheck(true); return;
-      }
-      var a = ev.target.closest('a[data-pay="oc-send"]'); if (!a) return;
-      var row = a.closest('[data-uid]'), card = a.closest('[data-oc]'); if (!row || !card) return;
-      var id = card.getAttribute('data-oc'), u = row.getAttribute('data-uid');
-      var st = pay.oc[id] = pay.oc[id] || { sent: {}, paid: {} }; st.sent = st.sent || {}; st.sent[u] = Date.now(); paySave();
-      setTimeout(payOcRender, 50);
-    });
     $('f-list').addEventListener('click', function (ev) {
       var a = ev.target.closest('a.link[data-pay="war-send"]'); if (!a) return;
       var k = a.closest('.payrow').getAttribute('data-k'); pay.war.sent[k] = Date.now(); paySave();
@@ -2943,7 +2875,6 @@
       oc.crimes = all; oc.at = Date.now();
       say('oc-msg', all.length + ' crime alındı, ' + new Date().toLocaleTimeString(loc()) + '.', false);
       renderOc();
-      payOcPrice().then(payOcRender);
     } catch (e) { say('oc-msg', errMsg(e), true); }
   }
   function slotUid(sl) { var u = sl && sl.user; if (u == null) return ''; return String(typeof u === 'object' ? (u.id != null ? u.id : '') : u); }
@@ -2969,7 +2900,6 @@
           return '<div class="frow"><span class="nm">' + esc(pos || 'Slot') + '</span>' + (u ? '<span>' + esc(memName(u)) + '</span>' : '<span class="chip warn">BOŞ</span>') + '</div>';
         }).join('') + '</div>';
     }).join('');
-    payOcRender();
   }
 
   /* cooldown ve barlar */
@@ -3452,7 +3382,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.92', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.93', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -5856,6 +5786,39 @@
     if (old.textContent !== txt) old.textContent = txt;
   }
   setInterval(payTick, 1500);
+  /* Faction > Crimes: after the player clicks Torn's own PAYOUT > SPLIT, announce the result on Discord.
+     Observe only: nothing on the page is clicked. A card message that is already there when the page loads is ignored. */
+  var ocsSeen = null, ocsFirst = true;
+  function ocsMoney(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
+  function ocsTick() {
+    if (!/factions\.php/i.test(location.pathname)) return;
+    var els = document.querySelectorAll('[class*="paidMessage___"]'), i;
+    for (i = 0; i < els.length; i++) {
+      var el = els[i]; if (el.getAttribute('data-th-ocs')) continue;
+      el.setAttribute('data-th-ocs', '1');
+      if (ocsFirst) continue;
+      var m = /(\d+(?:\.\d+)?)\s*%\s+of the\s+\$?([\d,]+)\s+has been split between\s+(\d+)\s+participants?\s+to their\s+(.+?)\s*$/i.exec((el.textContent || '').replace(/\s+/g, ' ').trim());
+      if (!m) continue;
+      var root = el.closest('[class*="contentLayer___"]') || el.closest('[class*="scenario___"]') || el.parentElement, tt = root && root.querySelector('[class*="panelTitle___"]'), hid = root && root.querySelector('[id^="crime-history-root-"]');
+      var cid = hid ? hid.id.replace('crime-history-root-', '') : '', crime = tt ? tt.textContent.trim() : 'Organized Crime';
+      if (ocsSeen === null) ocsSeen = gmGet('ocs-done', null) || {};
+      var key = cid || (crime + '|' + m[2]); if (ocsSeen[key]) continue;
+      var hk = gmGet('dc-hooks', null), url = hk && typeof hk === 'object' ? String(hk.oc || '').trim() : '';
+      if (!/^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(url)) continue;
+      var pct = parseFloat(m[1]), total = parseInt(m[2].replace(/,/g, ''), 10), n = parseInt(m[3], 10), paid = total * pct / 100, who = [];
+      root.querySelectorAll('[class*="slotHeader___"]').forEach(function (h) {
+        var b = h.parentElement, rl = h.querySelector('[class*="title___"]'), nm = b && b.querySelector('.honor-text:not(.honor-text-svg)'), a = b && b.querySelector('a[href*="XID="]'), id = a ? (/XID=(\d+)/.exec(a.getAttribute('href')) || [])[1] : '';
+        if (nm) who.push('• ' + nm.textContent.trim() + (id ? ' [' + id + ']' : '') + (rl ? ' (' + rl.textContent.trim() + ')' : ''));
+      });
+      var msg = '✅ **OC payout split** · ' + crime + '\n' + m[1] + '% of **' + ocsMoney(total) + '** (' + ocsMoney(paid) + ') split to their ' + m[4] + ' between ' + n + ' participants' + (n ? ' · avg ' + ocsMoney(paid / n) + ' each' : '') + (who.length ? '\n' + who.join('\n') : '');
+      ocsSeen[key] = Date.now();
+      var ks = Object.keys(ocsSeen); if (ks.length > 300) ks.sort(function (a, b) { return ocsSeen[a] - ocsSeen[b]; }).slice(0, ks.length - 300).forEach(function (x) { delete ocsSeen[x]; });
+      gmSet('ocs-done', ocsSeen);
+      try { GM_xmlhttpRequest({ method: 'POST', url: url, timeout: 15000, headers: { 'Content-Type': 'application/json' }, data: JSON.stringify({ content: msg.slice(0, 1900), allowed_mentions: { parse: [] } }) }); } catch (e) {}
+    }
+    ocsFirst = false;
+  }
+  setInterval(ocsTick, 1200);
   /* Hisse buy/sell: para yaz, hisse adedi otomatik */
   function stkmNum(t) {
     t = String(t || '').toLowerCase().replace(/[$,\s]/g, ''); var m = /^(\d*\.?\d+)([kmb])?$/.exec(t); if (!m) return 0;
@@ -8284,7 +8247,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.92';
+  var TH_VER = '1.7.93';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
