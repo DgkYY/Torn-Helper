@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.94
+// @version      1.7.95
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3382,7 +3382,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.94', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.95', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -5790,6 +5790,36 @@
      Observe only: nothing on the page is clicked. A card message that is already there when the page loads is ignored. */
   var ocpSeen = null, ocpFirst = true;
   function ocpMoney(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
+  function ocpRaw(url, msg) { try { GM_xmlhttpRequest({ method: 'POST', url: url, timeout: 15000, headers: { 'Content-Type': 'application/json' }, data: JSON.stringify({ content: String(msg).slice(0, 1900), allowed_mentions: { parse: [] } }) }); } catch (e) {} }
+  /* Faction funds news holds the real per-person amounts: "X increased Y's ... money balance by $N from ... as their P% cut for their role as R in the faction's <crime> scenario" */
+  function ocpParse(items, crime, t0) {
+    var out = [], re = /increased\s+(.+?)['\u2019]s\s+.*?money balance by \$([\d,]+).*?as their ([\d.]+)% cut for their role as (.+?) in the faction['\u2019]s (.+?) scenario/i;
+    items.forEach(function (it) {
+      var txt = String((it && it.text) || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' '), m = re.exec(txt), ts = Number(it && it.timestamp) || 0;
+      if (!m || (ts && ts < t0 - 300) || m[5].trim().toLowerCase() !== crime.trim().toLowerCase()) return;
+      out.push({ name: m[1].trim(), amt: parseInt(m[2].replace(/,/g, ''), 10), pct: m[3], role: m[4].trim(), ts: ts });
+    });
+    return out;
+  }
+  async function ocpFinish(url, fallback, crime, pct, total, n, t0) {
+    var rows = [], cats = ['giveFunds', 'depositFunds'], a, c, best = [];
+    try {
+      if (keyOk()) {
+        for (a = 0; a < 4 && best.length < n; a++) {
+          await mfSleep(a ? 4000 : 2500);
+          for (c = 0; c < cats.length && best.length < n; c++) {
+            var j = await prApi('faction/news?cat=' + cats[c] + '&limit=60&from=' + (t0 - 300), 60), arr = j && j.news;
+            if (arr && !Array.isArray(arr) && typeof arr === 'object') arr = Object.keys(arr).map(function (k) { return arr[k]; });
+            if (Array.isArray(arr)) { rows = ocpParse(arr, crime, t0); if (rows.length > best.length) best = rows; }
+          }
+        }
+      }
+    } catch (e) {}
+    if (!best.length) { ocpRaw(url, fallback); return; }
+    var sum = 0; best.forEach(function (r) { sum += r.amt; });
+    best.sort(function (x, y) { return y.amt - x.amt; });
+    ocpRaw(url, '✅ **OC payout split** · ' + crime + '\n' + pct + '% of **' + ocpMoney(total) + '** → Balance · paid out **' + ocpMoney(sum) + '** to ' + best.length + ' players' + (best.length < n ? ' (of ' + n + ', rest not in the log yet)' : '') + '\n' + best.map(function (r) { return '• ' + r.name + ' · **' + ocpMoney(r.amt) + '** (' + r.pct + '% · ' + r.role + ')'; }).join('\n'));
+  }
   function ocpTick() {
     if (!/factions\.php/i.test(location.pathname)) return;
     var els = document.querySelectorAll('[class*="paidMessage___"]'), i;
@@ -5814,7 +5844,7 @@
       ocpSeen[key] = Date.now();
       var ks = Object.keys(ocpSeen); if (ks.length > 300) ks.sort(function (a, b) { return ocpSeen[a] - ocpSeen[b]; }).slice(0, ks.length - 300).forEach(function (x) { delete ocpSeen[x]; });
       gmSet('ocp-done', ocpSeen);
-      try { GM_xmlhttpRequest({ method: 'POST', url: url, timeout: 15000, headers: { 'Content-Type': 'application/json' }, data: JSON.stringify({ content: msg.slice(0, 1900), allowed_mentions: { parse: [] } }) }); } catch (e) {}
+      ocpFinish(url, msg, crime, m[1], total, n, Math.floor(Date.now() / 1000));
     }
     ocpFirst = false;
   }
@@ -8247,7 +8277,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.94';
+  var TH_VER = '1.7.95';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
