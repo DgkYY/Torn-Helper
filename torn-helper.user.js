@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.93
+// @version      1.7.94
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3382,7 +3382,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.93', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.94', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -5788,21 +5788,21 @@
   setInterval(payTick, 1500);
   /* Faction > Crimes: after the player clicks Torn's own PAYOUT > SPLIT, announce the result on Discord.
      Observe only: nothing on the page is clicked. A card message that is already there when the page loads is ignored. */
-  var ocsSeen = null, ocsFirst = true;
-  function ocsMoney(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
-  function ocsTick() {
+  var ocpSeen = null, ocpFirst = true;
+  function ocpMoney(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
+  function ocpTick() {
     if (!/factions\.php/i.test(location.pathname)) return;
     var els = document.querySelectorAll('[class*="paidMessage___"]'), i;
     for (i = 0; i < els.length; i++) {
       var el = els[i]; if (el.getAttribute('data-th-ocs')) continue;
       el.setAttribute('data-th-ocs', '1');
-      if (ocsFirst) continue;
+      if (ocpFirst) continue;
       var m = /(\d+(?:\.\d+)?)\s*%\s+of the\s+\$?([\d,]+)\s+has been split between\s+(\d+)\s+participants?\s+to their\s+(.+?)\s*$/i.exec((el.textContent || '').replace(/\s+/g, ' ').trim());
       if (!m) continue;
       var root = el.closest('[class*="contentLayer___"]') || el.closest('[class*="scenario___"]') || el.parentElement, tt = root && root.querySelector('[class*="panelTitle___"]'), hid = root && root.querySelector('[id^="crime-history-root-"]');
       var cid = hid ? hid.id.replace('crime-history-root-', '') : '', crime = tt ? tt.textContent.trim() : 'Organized Crime';
-      if (ocsSeen === null) ocsSeen = gmGet('ocs-done', null) || {};
-      var key = cid || (crime + '|' + m[2]); if (ocsSeen[key]) continue;
+      if (ocpSeen === null) ocpSeen = gmGet('ocp-done', null) || {};
+      var key = cid || (crime + '|' + m[2]); if (ocpSeen[key]) continue;
       var hk = gmGet('dc-hooks', null), url = hk && typeof hk === 'object' ? String(hk.oc || '').trim() : '';
       if (!/^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(url)) continue;
       var pct = parseFloat(m[1]), total = parseInt(m[2].replace(/,/g, ''), 10), n = parseInt(m[3], 10), paid = total * pct / 100, who = [];
@@ -5810,15 +5810,15 @@
         var b = h.parentElement, rl = h.querySelector('[class*="title___"]'), nm = b && b.querySelector('.honor-text:not(.honor-text-svg)'), a = b && b.querySelector('a[href*="XID="]'), id = a ? (/XID=(\d+)/.exec(a.getAttribute('href')) || [])[1] : '';
         if (nm) who.push('• ' + nm.textContent.trim() + (id ? ' [' + id + ']' : '') + (rl ? ' (' + rl.textContent.trim() + ')' : ''));
       });
-      var msg = '✅ **OC payout split** · ' + crime + '\n' + m[1] + '% of **' + ocsMoney(total) + '** (' + ocsMoney(paid) + ') split to their ' + m[4] + ' between ' + n + ' participants' + (n ? ' · avg ' + ocsMoney(paid / n) + ' each' : '') + (who.length ? '\n' + who.join('\n') : '');
-      ocsSeen[key] = Date.now();
-      var ks = Object.keys(ocsSeen); if (ks.length > 300) ks.sort(function (a, b) { return ocsSeen[a] - ocsSeen[b]; }).slice(0, ks.length - 300).forEach(function (x) { delete ocsSeen[x]; });
-      gmSet('ocs-done', ocsSeen);
+      var msg = '✅ **OC payout split** · ' + crime + '\n' + m[1] + '% of **' + ocpMoney(total) + '** (' + ocpMoney(paid) + ') split to their ' + m[4] + ' between ' + n + ' participants' + (n ? ' · avg ' + ocpMoney(paid / n) + ' each' : '') + (who.length ? '\n' + who.join('\n') : '');
+      ocpSeen[key] = Date.now();
+      var ks = Object.keys(ocpSeen); if (ks.length > 300) ks.sort(function (a, b) { return ocpSeen[a] - ocpSeen[b]; }).slice(0, ks.length - 300).forEach(function (x) { delete ocpSeen[x]; });
+      gmSet('ocp-done', ocpSeen);
       try { GM_xmlhttpRequest({ method: 'POST', url: url, timeout: 15000, headers: { 'Content-Type': 'application/json' }, data: JSON.stringify({ content: msg.slice(0, 1900), allowed_mentions: { parse: [] } }) }); } catch (e) {}
     }
-    ocsFirst = false;
+    ocpFirst = false;
   }
-  setInterval(ocsTick, 1200);
+  setInterval(ocpTick, 1200);
   /* Hisse buy/sell: para yaz, hisse adedi otomatik */
   function stkmNum(t) {
     t = String(t || '').toLowerCase().replace(/[$,\s]/g, ''); var m = /^(\d*\.?\d+)([kmb])?$/.exec(t); if (!m) return 0;
@@ -8247,7 +8247,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.93';
+  var TH_VER = '1.7.94';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
