@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.95
+// @version      1.7.96
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -1998,6 +1998,71 @@
       '<div class="acts"><a class="link" href="' + esc(profUrl(m.id)) + '" target="_blank" rel="noopener noreferrer">Profil</a>' +
       '<button type="button" class="link" data-wact="skip">Atla</button></div></li>';
   }
+  /* ---------- Enemy activity: the shared server reads the faction member list every 5 minutes and keeps last-action events ---------- */
+  var ACT_SRV = 'https://torn-helper-server.th-helper.workers.dev', act = { fid: '', data: null, busy: false, msg: '', bad: false };
+  function actReq(method, path, body) {
+    return new Promise(function (res, rej) {
+      try {
+        GM_xmlhttpRequest({ method: method, url: ACT_SRV + path, timeout: 15000, headers: body ? { 'Content-Type': 'application/json' } : {}, data: body ? JSON.stringify(body) : undefined,
+          onload: function (r) { var j = null; try { j = JSON.parse(r.responseText); } catch (e) {} res({ status: r.status, json: j }); },
+          onerror: function () { rej(new Error('network')); }, ontimeout: function () { rej(new Error('timeout')); } });
+      } catch (e) { rej(e); }
+    });
+  }
+  async function actLoad(start) {
+    var fid = String(war.fid || '').replace(/\D/g, ''); if (!fid || act.busy) return;
+    act.busy = true; act.fid = fid; act.msg = ''; act.bad = false; actRender();
+    try {
+      if (start) {
+        var w = await actReq('POST', '/v1/act/watch', { schema: 1, fid: Number(fid) });
+        if (w.status === 429) throw new Error(TT('Sunucu en fazla ' + ((w.json && w.json.max) || 12) + ' faction izleyebiliyor. Birkaç gün kullanılmayan izleme kendiliğinden kapanır.', 'The server can track at most ' + ((w.json && w.json.max) || 12) + ' factions. Tracking that nobody opens for a few days switches off by itself.'));
+        if (w.status !== 200) throw new Error(TT('İzleme başlatılamadı (', 'Could not start tracking (') + w.status + ')');
+      }
+      var r = await actReq('GET', '/v1/act/' + fid + '?days=7');
+      if (r.status !== 200 || !r.json) throw new Error(TT('Sunucudan veri alınamadı (', 'No data from the server (') + r.status + ')');
+      act.data = r.json;
+    } catch (e) { act.msg = e && e.message === 'network' ? TT('Sunucuya bağlanılamadı.', 'Could not reach the server.') : (e && e.message) || String(e); act.bad = true; }
+    act.busy = false; actRender();
+  }
+  function actSync() { var fid = String(war.fid || '').replace(/\D/g, ''); if (fid && fid !== act.fid && !act.busy) { act.data = null; actLoad(false); } else if (!fid && act.fid) { act.fid = ''; act.data = null; actRender(); } }
+  /* smallest run of local hours that holds at least 70% of a player's events */
+  function actWindow(h) {
+    var tot = 0, i, L, st; for (i = 0; i < 24; i++) tot += h[i]; if (tot < 4) return null;
+    for (L = 1; L <= 24; L++) for (st = 0; st < 24; st++) { var sum = 0, k; for (k = 0; k < L; k++) sum += h[(st + k) % 24]; if (sum >= tot * 0.7) return { s: st, e: (st + L) % 24, L: L }; }
+    return null;
+  }
+  function actHH(x) { return ('0' + x).slice(-2) + ':00'; }
+  function actRender() {
+    var lst = $('w-list'); if (!lst) return;
+    var box = $('act-box');
+    if (!box) { box = document.createElement('section'); box.id = 'act-box'; box.className = 'panel'; lst.parentNode.insertBefore(box, lst); box.addEventListener('click', function (ev) { var b = ev.target.closest('button[data-actb]'); if (b) actLoad(b.getAttribute('data-actb') === 'start'); }); }
+    var d = act.data, h = '<h2>' + TT('Rakip aktivitesi', 'Enemy activity') + '</h2>';
+    if (!act.fid) { box.innerHTML = h + '<p class="hint" style="margin:0">' + TT('Önce yukarıdan bir faction yükle.', 'Load a faction above first.') + '</p>'; return; }
+    h += '<p class="hint" style="margin-top:0">' + TT('Sunucu her 5 dakikada bu faction\'ın üyelerinin son hareket zamanını okur. Saatler senin yerel saatindir.', 'The server reads this faction\'s member list every 5 minutes and keeps each player\'s last-action times. Hours are your local time.') + '</p>';
+    if (act.busy) h += '<p class="hint">' + TT('Yükleniyor…', 'Loading…') + '</p>';
+    if (act.msg) h += '<p class="hint" style="color:' + (act.bad ? '#fca5a5' : 'inherit') + '">' + esc(act.msg) + '</p>';
+    if (!act.busy && d && !d.watching) h += '<div class="row-form"><button type="button" class="btn" data-actb="start">' + TT('Takibi başlat', 'Start tracking') + '</button></div>' + (d.key === false ? '<p class="hint">' + TT('Sunucuda henüz API anahtarı tanımlı değil.', 'The server has no API key yet.') + '</p>' : '');
+    if (d && d.watching) {
+      var off = new Date().getTimezoneOffset() / 60, loc = new Array(24).fill(0), mems = d.members || [], total = 0, i;
+      var conv = function (arr) { var o = new Array(24).fill(0); for (var u = 0; u < 24; u++) o[((u - Math.round(off)) % 24 + 24) % 24] += arr[u] || 0; return o; };
+      mems.forEach(function (m) { m.lh = conv(m.h); for (i = 0; i < 24; i++) { loc[i] += m.lh[i]; total += m.lh[i]; } });
+      var since = d.since ? new Date(d.since * 1000).toLocaleString() : '', polled = d.polled ? ago(d.polled * 1000) : TT('henüz yok', 'not yet');
+      h += '<p class="hint">' + TT('Takip başladı: ', 'Tracking since: ') + esc(since) + ' · ' + TT('son okuma: ', 'last read: ') + esc(polled) + ' · ' + mems.length + TT(' oyuncu, ', ' players, ') + total + TT(' kayıt', ' records') + (d.err ? ' · <span style="color:#fca5a5">' + esc(d.err) + '</span>' : '') + '</p>';
+      var mx = Math.max.apply(null, loc.concat([1])), bars = '';
+      for (i = 0; i < 24; i++) bars += '<div title="' + actHH(i) + ' · ' + loc[i] + '" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0"><div style="width:80%;background:#60a5fa;border-radius:2px 2px 0 0;height:' + Math.round(loc[i] / mx * 70) + 'px;min-height:' + (loc[i] ? 2 : 0) + 'px"></div><span class="dim" style="font-size:10px;line-height:12px;min-height:12px">' + (i % 3 === 0 ? i : '') + '</span></div>';
+      h += '<div style="display:flex;gap:2px;height:86px;align-items:flex-end;margin:6px 0">' + bars + '</div>';
+      var fw = actWindow(loc); if (fw) h += '<p class="hint" style="margin-top:0">' + TT('En yoğun aralık: ', 'Busiest window: ') + '<b>' + actHH(fw.s) + '–' + actHH(fw.e) + '</b> ' + TT('(kayıtların %70\'i)', '(70% of the records)') + '</p>';
+      else h += '<p class="hint" style="margin-top:0">' + TT('Aralık çıkarmak için henüz yeterli veri yok. Birkaç saat bekle.', 'Not enough data to work out a window yet. Give it a few hours.') + '</p>';
+      mems.sort(function (a, b) { return b.n - a.n; });
+      h += '<div style="max-height:260px;overflow-y:auto">' + mems.map(function (m) {
+        var w = actWindow(m.lh), mm = Math.max.apply(null, m.lh.concat([1])), nm = (war.members[m.id] && war.members[m.id].name) || ('#' + m.id), mini = '';
+        for (var q = 0; q < 24; q++) mini += '<span style="flex:1;background:' + (m.lh[q] ? '#60a5fa' : '#1f2937') + ';opacity:' + (m.lh[q] ? (0.35 + 0.65 * m.lh[q] / mm).toFixed(2) : 1) + ';height:10px"></span>';
+        return '<div class="frow" style="display:flex;gap:8px;align-items:center;padding:3px 0"><span class="nm" style="flex:0 0 130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(nm) + '</span><span style="flex:1;display:flex;gap:1px">' + mini + '</span><span class="dim mono" style="flex:0 0 96px;text-align:right">' + (w ? actHH(w.s) + '–' + actHH(w.e) : '—') + '</span></div>';
+      }).join('') + '</div>';
+      h += '<div class="row-form"><button type="button" class="btn" data-actb="refresh">' + TT('Yenile', 'Refresh') + '</button></div>';
+    }
+    box.innerHTML = h;
+  }
   function renderWar() {
     if (!$('w-list')) return;
     var all = wMembers(), now = Date.now();
@@ -2029,6 +2094,7 @@
     renderEnergy();
     if (!en.at) fetchEnergy();
     miniRender();
+    actSync();
   }
   function renderWarStats() {
     var el = $('w-stats');
@@ -3382,7 +3448,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.95', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.96', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -8277,7 +8343,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.95';
+  var TH_VER = '1.7.96';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
