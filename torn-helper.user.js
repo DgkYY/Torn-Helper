@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.98
+// @version      1.7.99
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -3484,7 +3484,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.98', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.99', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -7419,6 +7419,7 @@
     var R = g.length, C = g[0].length, q = [], seen = {}, par = {}, e1 = ent[0], e2 = ent[1], head = 0, k, out, cur, t;
     function ok(t, a, b) { if (a === b) return false; if (t === 'cross') return true; if (t === 'straight') return (a + 2) % 4 === b; return (a + 2) % 4 !== b; }
     var DR = [-1, 0, 1, 0], DC = [0, 1, 0, -1];
+    if (!g[e1.r][e1.c] || !g[e2.r][e2.c]) return null;
     k = e1.r + ',' + e1.c + ',' + e1.d; q.push({ r: e1.r, c: e1.c, i: e1.d }); seen[k] = 1; par[k] = null;
     while (head < q.length) {
       cur = q[head++]; t = g[cur.r][cur.c].t;
@@ -7433,7 +7434,7 @@
   }
   function ctgTick() {
     var on = ui.ctn && /\/christmas_town\.php/i.test(location.pathname), rows = on ? document.querySelectorAll('[class*="fixedSizeBoard"] [class*="tileRow"]') : [], b = document.getElementById('th-ctg-b'), i, j;
-    if (!on || !rows.length) { if (b) b.remove(); var ol = document.querySelectorAll('.th-ctg-l'); for (i = 0; i < ol.length; i++) ol[i].remove(); return; }
+    if (!on || !rows.length) { if (b) b.remove(); var nb0 = document.getElementById('th-ctg-n'); if (nb0) nb0.remove(); var ol = document.querySelectorAll('.th-ctg-l'); for (i = 0; i < ol.length; i++) ol[i].remove(); return; }
     var g = [], ent = [], tiles = [];
     for (i = 0; i < rows.length; i++) {
       g[i] = []; tiles[i] = []; var cs = rows[i].children;
@@ -7441,13 +7442,21 @@
         var el = cs[j], imgs = el.querySelectorAll('img'), main = null, en = null, x;
         for (x = 0; x < imgs.length; x++) { var sr = imgs[x].getAttribute('src') || ''; if (/entrance/i.test(sr)) en = imgs[x]; else main = imgs[x]; }
         tiles[i][j] = el;
+        if (en) ent.push({ r: i, c: j, d: (3 + ctgRot(en)) % 4 });
         if (!main) { g[i][j] = null; continue; }
         var sm = main.getAttribute('src') || '', ty = /cross/i.test(sm) ? 'cross' : /straight/i.test(sm) ? 'straight' : 'angle', rt = ctgRot(main), pv = el.getAttribute('data-th-rot');
         if (pv !== null && Number(pv) !== rt) { var dl = ((rt - Number(pv)) % 4 + 4) % 4; if (dl === 1) ctgDir = 1; else if (dl === 3) ctgDir = -1; }
         el.setAttribute('data-th-rot', String(rt));
         g[i][j] = { t: ty, rot: rt };
-        if (en) ent.push({ r: i, c: j, d: (3 + ctgRot(en)) % 4 });
       }
+    }
+    var allEn = document.querySelectorAll('[class*="ctMiniGameWrapper"] img[src*="entrance"]'), oi, orph = 0;
+    for (oi = 0; oi < allEn.length; oi++) {
+      var inTile = false; for (i = 0; i < tiles.length && !inTile; i++) for (j = 0; j < tiles[i].length; j++) if (tiles[i][j].contains(allEn[oi])) { inTile = true; break; }
+      if (inTile) continue;
+      var er = allEn[oi].getBoundingClientRect(), ecx = er.left + er.width / 2, ecy = er.top + er.height / 2, bd = 1e9, bi = -1, bj = -1, bt = null;
+      for (i = 0; i < tiles.length; i++) for (j = 0; j < tiles[i].length; j++) { var tr = tiles[i][j].getBoundingClientRect(), dx = ecx - (tr.left + tr.width / 2), dy = ecy - (tr.top + tr.height / 2), dd = dx * dx + dy * dy; if (dd < bd) { bd = dd; bi = i; bj = j; bt = { dx: dx, dy: dy }; } }
+      if (bi >= 0) { ent.push({ r: bi, c: bj, d: Math.abs(bt.dx) > Math.abs(bt.dy) ? (bt.dx > 0 ? 1 : 3) : (bt.dy > 0 ? 2 : 0) }); orph++; }
     }
     var txt = '', path = null, need = {}, total = 0;
     if (ent.length === 2) { path = ctgSolve(g, ent); if (!path) txt = T('Yol bulunamadı.', 'No path found.'); }
@@ -7460,6 +7469,12 @@
       need[p.r + ',' + p.c] = best; total += best;
     });
     var old = document.querySelectorAll('.th-ctg-l'); for (i = 0; i < old.length; i++) old[i].remove();
+    ent.forEach(function (e) {
+      var el = tiles[e.r][e.c], l = document.createElement('span'); l.className = 'th-ctg-l';
+      if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+      l.textContent = 'IN'; l.style.cssText = 'position:absolute;right:4px;top:4px;z-index:50;padding:0 6px;border-radius:5px;font:bold 13px/1.5 Arial,sans-serif;pointer-events:none;color:#fff;background:#3b82f6';
+      el.appendChild(l);
+    });
     if (path) path.forEach(function (p) {
       var el = tiles[p.r][p.c], n = need[p.r + ',' + p.c], l = document.createElement('span'); l.className = 'th-ctg-l';
       if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
@@ -7467,6 +7482,13 @@
       el.appendChild(l);
     });
     if (path) txt = T('Yol: ', 'Path: ') + path.length + ' ' + T('kare', 'tiles') + ' · ' + T('toplam tıklama: ', 'clicks needed: ') + total;
+    var board = document.querySelector('[class*="fixedSizeBoard"]'), bn = document.getElementById('th-ctg-n');
+    if (board) {
+      if (!bn || bn.parentNode !== board) { if (bn) bn.remove(); bn = document.createElement('div'); bn.id = 'th-ctg-n'; board.appendChild(bn); }
+      if (getComputedStyle(board).position === 'static') board.style.position = 'relative';
+      bn.style.cssText = 'position:absolute;left:50%;bottom:4px;transform:translateX(-50%);z-index:60;pointer-events:none;background:rgba(17,24,39,.92);border:1px solid #22c55e;color:#e5e7eb;border-radius:6px;padding:3px 8px;font:bold 12px/1.4 Arial,sans-serif;white-space:nowrap';
+      bn.textContent = txt + ' · ' + T('giriş: ', 'entrances: ') + (ent.map(function (e) { return e.r + ',' + e.c + '\u2192' + 'NESW'.charAt(e.d); }).join(' ') || '-') + (orph ? ' (' + orph + ' ' + T('kare dışı', 'outside tiles') + ')' : '') + ' · ' + rows.length + 'x' + (rows[0] ? rows[0].children.length : 0);
+    }
     if (!b) { b = document.createElement('div'); b.id = 'th-ctg-b'; b.style.cssText = 'position:fixed;top:70px;left:8px;z-index:100001;max-width:240px;background:#1f2937;border:1px solid #22c55e;border-radius:8px;padding:8px 10px;color:#e5e7eb;font:12px/1.4 Arial,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.6)'; document.body.appendChild(b); }
     var h = '<div style="color:#86efac;font-weight:bold;margin-bottom:3px">Garland Assemble</div><div>' + txt + '</div><div style="margin-top:4px;color:#9ca3af">' + T('Kırmızı ↻N: o kareye N kez tıkla. Yeşil ✔: tamam.', 'Red ↻N: click that tile N times. Green ✔: done.') + '</div>';
     if (b.innerHTML !== h) b.innerHTML = h;
@@ -8379,7 +8401,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.98';
+  var TH_VER = '1.7.99';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
