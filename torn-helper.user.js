@@ -2,7 +2,7 @@
 // @name         Torn-Helper
 // @namespace    torn-hedef-araci
 // @author       DgkYY
-// @version      1.7.97
+// @version      1.7.98
 // @description  Torn için hedef listesi, Ranked War, faction yönetimi ve yurtdışı fiyat karşılaştırma paneli
 // @homepageURL  https://github.com/DgkYY/Torn-Helper
 // @supportURL   https://github.com/DgkYY/Torn-Helper/issues
@@ -2031,6 +2031,33 @@
     for (L = 1; L <= 24; L++) for (st = 0; st < 24; st++) { var sum = 0, k; for (k = 0; k < L; k++) sum += h[(st + k) % 24]; if (sum >= tot * 0.7) return { s: st, e: (st + L) % 24, L: L }; }
     return null;
   }
+  function actLocal(d) {
+    var off = new Date().getTimezoneOffset() / 60, loc = new Array(24).fill(0), mems = (d && d.members) || [], total = 0, i;
+    var conv = function (arr) { var o = new Array(24).fill(0); for (var u = 0; u < 24; u++) o[((u - Math.round(off)) % 24 + 24) % 24] += arr[u] || 0; return o; };
+    mems.forEach(function (m) { m.lh = conv(m.h); for (i = 0; i < 24; i++) { loc[i] += m.lh[i]; total += m.lh[i]; } });
+    mems.sort(function (a, b) { return b.n - a.n || (b.last - a.last); });
+    return { mems: mems, loc: loc, total: total, tz: 'UTC' + (off <= 0 ? '+' : '-') + Math.abs(Math.round(off)) };
+  }
+  function actName(m) { return (war.members[m.id] && war.members[m.id].name) || ('#' + m.id); }
+  function actShort(ts) { var sec = Math.max(0, Math.floor(Date.now() / 1000) - ts); return sec < 3600 ? Math.max(1, Math.floor(sec / 60)) + 'm' : sec < 86400 ? Math.floor(sec / 3600) + 'h' : Math.floor(sec / 86400) + 'd'; }
+  function actMsg() {
+    var d = act.data; if (!d || !d.watching || !(d.members || []).length) return null;
+    var L = actLocal(d), fw = actWindow(L.loc);
+    var lines = [dcPad('Player', 18) + dcPad('Usually active', 14) + dcPadL('Last', 6) + dcPadL('Rec.', 6)];
+    L.mems.forEach(function (m) { var w = actWindow(m.lh); lines.push(dcPad(actName(m), 18) + dcPad(w ? actHH(w.s) + '-' + actHH(w.e) : '-', 14) + dcPadL(m.last ? actShort(m.last) : '-', 6) + dcPadL(m.n, 6)); });
+    return dcChunks('**Enemy activity** · faction #' + act.fid + ' · ' + L.mems.length + ' players, ' + L.total + ' records (last ' + (d.days || 7) + ' days)',
+      lines, (fw ? 'Busiest window: **' + actHH(fw.s) + '-' + actHH(fw.e) + '** · ' : '') + 'Hours are ' + L.tz + ' (the sender\'s local time)');
+  }
+  function actCsv() {
+    var d = act.data; if (!d || !d.watching || !(d.members || []).length) { act.msg = TT('İndirilecek veri yok.', 'There is no data to download yet.'); act.bad = true; actRender(); return; }
+    var L = actLocal(d), q = function (v) { v = String(v == null ? '' : v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }, hdr = ['Player', 'Torn ID', 'Usually active (' + L.tz + ')', 'Last seen', 'Records'], i, rows = [];
+    for (i = 0; i < 24; i++) hdr.push(('0' + i).slice(-2) + ':00');
+    rows.push(hdr.map(q).join(';'));
+    L.mems.forEach(function (m) { var w = actWindow(m.lh); rows.push([actName(m), m.id, w ? actHH(w.s) + '-' + actHH(w.e) : '', m.last ? new Date(m.last * 1000).toLocaleString() : '', m.n].concat(m.lh).map(q).join(';')); });
+    var blob = new Blob(['\ufeffsep=;\r\n' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'enemy-activity-' + act.fid + '.csv'; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
   function actBars(arr, hgt) {
     var mx = Math.max.apply(null, arr.concat([1])), out = '', i;
     for (i = 0; i < 24; i++) out += '<div title="' + actHH(i) + ' · ' + arr[i] + '" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0"><div style="width:80%;background:#60a5fa;border-radius:2px 2px 0 0;height:' + Math.round(arr[i] / mx * hgt) + 'px;min-height:' + (arr[i] ? 2 : 0) + 'px"></div><span class="dim" style="font-size:10px;line-height:12px;min-height:12px">' + (i % 3 === 0 ? i : '') + '</span></div>';
@@ -2040,7 +2067,7 @@
   function actRender() {
     var lst = $('w-list'); if (!lst) return;
     var box = $('act-box');
-    if (!box) { box = document.createElement('section'); box.id = 'act-box'; box.className = 'panel'; lst.parentNode.insertBefore(box, lst); box.addEventListener('click', function (ev) { var b = ev.target.closest('button[data-actb]'); if (b) { actLoad(b.getAttribute('data-actb') === 'start'); return; } var r = ev.target.closest('[data-actu]'); if (r) { var u = r.getAttribute('data-actu'); act.open[u] = !act.open[u]; actRender(); } }); }
+    if (!box) { box = document.createElement('section'); box.id = 'act-box'; box.className = 'panel'; lst.parentNode.insertBefore(box, lst); box.addEventListener('click', function (ev) { var b = ev.target.closest('button[data-actb]'); if (b) { if (b.getAttribute('data-actb') === 'csv') actCsv(); else actLoad(b.getAttribute('data-actb') === 'start'); return; } var r = ev.target.closest('[data-actu]'); if (r) { var u = r.getAttribute('data-actu'); act.open[u] = !act.open[u]; actRender(); } }); }
     var oldList = box.querySelector('#act-ml'), keepTop = oldList ? oldList.scrollTop : 0;
     var d = act.data, h = '<h2>' + TT('Rakip aktivitesi', 'Enemy activity') + '</h2>';
     if (!act.fid) { box.innerHTML = h + '<p class="hint" style="margin:0">' + TT('Önce yukarıdan bir faction yükle.', 'Load a faction above first.') + '</p>'; return; }
@@ -2049,9 +2076,7 @@
     if (act.msg) h += '<p class="hint" style="color:' + (act.bad ? '#fca5a5' : 'inherit') + '">' + esc(act.msg) + '</p>';
     if (!act.busy && d && !d.watching) h += '<div class="row-form"><button type="button" class="btn" data-actb="start">' + TT('Takibi başlat', 'Start tracking') + '</button></div>' + (d.key === false ? '<p class="hint">' + TT('Sunucuda henüz API anahtarı tanımlı değil.', 'The server has no API key yet.') + '</p>' : '');
     if (d && d.watching) {
-      var off = new Date().getTimezoneOffset() / 60, loc = new Array(24).fill(0), mems = d.members || [], total = 0, i;
-      var conv = function (arr) { var o = new Array(24).fill(0); for (var u = 0; u < 24; u++) o[((u - Math.round(off)) % 24 + 24) % 24] += arr[u] || 0; return o; };
-      mems.forEach(function (m) { m.lh = conv(m.h); for (i = 0; i < 24; i++) { loc[i] += m.lh[i]; total += m.lh[i]; } });
+      var L = actLocal(d), mems = L.mems, loc = L.loc, total = L.total, i;
       var since = d.since ? new Date(d.since * 1000).toLocaleString() : '', polled = d.polled ? ago(d.polled * 1000) : TT('henüz yok', 'not yet');
       h += '<p class="hint">' + TT('Takip başladı: ', 'Tracking since: ') + esc(since) + ' · ' + TT('son okuma: ', 'last read: ') + esc(polled) + ' · ' + mems.length + TT(' oyuncu, ', ' players, ') + total + TT(' kayıt', ' records') + (d.err ? ' · <span style="color:#fca5a5">' + esc(d.err) + '</span>' : '') + '</p>';
       h += actBars(loc, 70);
@@ -2067,10 +2092,11 @@
         if (op) row += '<div style="padding:4px 6px 8px;border-bottom:1px solid rgba(255,255,255,.07)">' + actBars(m.lh, 54) + '<div class="hint" style="margin:0">' + esc(nm) + ' · ' + m.n + TT(' kayıt, son 7 gün', ' records, last 7 days') + (w ? ' · ' + TT('genelde ', 'usually ') + actHH(w.s) + '–' + actHH(w.e) : '') + '</div></div>';
         return row;
       }).join('') + '</div>';
-      h += '<div class="row-form"><button type="button" class="btn" data-actb="refresh">' + TT('Yenile', 'Refresh') + '</button></div>';
+      h += '<div class="row-form"><button type="button" class="btn" data-actb="refresh">' + TT('Yenile', 'Refresh') + '</button><button type="button" class="btn" data-actb="csv">' + TT('Excel indir (CSV)', 'Download Excel (CSV)') + '</button></div>';
     }
     box.innerHTML = h;
     var nl = box.querySelector('#act-ml'); if (nl && keepTop) nl.scrollTop = keepTop;
+    if (d && d.watching) dcMount('act', box);
   }
   function renderWar() {
     if (!$('w-list')) return;
@@ -2638,8 +2664,8 @@
   async function dcSend(kind, msgId) {
     var url = dcHooks()[kind];
     if (!dcValid(url)) { say(msgId, TT('Önce bu kanal için webhook linkini kaydet.', 'Save the webhook link for this channel first.'), true); return; }
-    var parts = kind === 'war' ? dcWarMsg() : dcOcMsg();
-    if (!parts) { say(msgId, kind === 'war' ? TT('Gönderilecek payout listesi yok.', 'There is no payout list to send.') : TT('Önce OC\'leri çek.', 'Load the OCs first.'), true); return; }
+    var parts = kind === 'war' ? dcWarMsg() : kind === 'act' ? actMsg() : dcOcMsg();
+    if (!parts) { say(msgId, kind === 'act' ? TT('Gönderilecek aktivite verisi yok.', 'There is no activity data to send yet.') : kind === 'war' ? TT('Gönderilecek payout listesi yok.', 'There is no payout list to send.') : TT('Önce OC\'leri çek.', 'Load the OCs first.'), true); return; }
     say(msgId, TT('Discord\'a gönderiliyor…', 'Sending to Discord…'), false);
     try {
       for (var i = 0; i < parts.length; i++) { await dcPost(url, parts[i]); if (i < parts.length - 1) await new Promise(function (r) { setTimeout(r, 700); }); }
@@ -2656,24 +2682,25 @@
       '<button type="button" class="btn primary" id="' + id + '-send">' + TT('Discord\'a gönder', 'Send to Discord') + '</button></div>' +
       '<p id="' + id + '-msg" class="msg" role="status"></p></details>';
   }
-  function dcRender() {
-    [['war', '#view-fac .fpane[data-pane="war"]'], ['oc', '#view-fac .fpane[data-pane="oc"]']].forEach(function (p) {
-      var pane = root.querySelector(p[1]); if (!pane) return;
-      var host = pane.querySelector('.dc-host');
-      if (!host) { host = document.createElement('div'); host.className = 'dc-host'; pane.appendChild(host); }
-      var wasOpen = host.firstChild && host.firstChild.open;
-      host.innerHTML = dcBox(p[0]);
-      if (wasOpen) host.firstChild.open = true;
-      var id = 'dc-' + p[0];
-      $(id + '-save').addEventListener('click', function () {
-        var v = ($(id + '-url').value || '').trim(), o = dcHooks();
-        if (v && !dcValid(v)) { say(id + '-msg', TT('Bu bir Discord webhook linki değil.', 'This is not a Discord webhook link.'), true); return; }
-        if (v) o[p[0]] = v; else delete o[p[0]];
-        gmSet(DC_LS, o);
-        say(id + '-msg', v ? TT('Kaydedildi.', 'Saved.') : TT('Silindi.', 'Removed.'), false);
-      });
-      $(id + '-send').addEventListener('click', function () { dcSend(p[0], id + '-msg'); });
+  function dcMount(kind, pane) {
+    if (!pane) return;
+    var host = pane.querySelector('.dc-host');
+    if (!host) { host = document.createElement('div'); host.className = 'dc-host'; pane.appendChild(host); }
+    var wasOpen = host.firstChild && host.firstChild.open;
+    host.innerHTML = dcBox(kind);
+    if (wasOpen) host.firstChild.open = true;
+    var id = 'dc-' + kind;
+    $(id + '-save').addEventListener('click', function () {
+      var v = ($(id + '-url').value || '').trim(), o = dcHooks();
+      if (v && !dcValid(v)) { say(id + '-msg', TT('Bu bir Discord webhook linki değil.', 'This is not a Discord webhook link.'), true); return; }
+      if (v) o[kind] = v; else delete o[kind];
+      gmSet(DC_LS, o);
+      say(id + '-msg', v ? TT('Kaydedildi.', 'Saved.') : TT('Silindi.', 'Removed.'), false);
     });
+    $(id + '-send').addEventListener('click', function () { dcSend(kind, id + '-msg'); });
+  }
+  function dcRender() {
+    [['war', '#view-fac .fpane[data-pane="war"]'], ['oc', '#view-fac .fpane[data-pane="oc"]']].forEach(function (p) { dcMount(p[0], root.querySelector(p[1])); });
   }
   function dcInit() {
     dcRender();
@@ -3457,7 +3484,7 @@
   }
 
   /* ---------- hata bildir ---------- */
-  var APP_VERSION = '1.7.97', REPO = 'DgkYY/Torn-Helper';
+  var APP_VERSION = '1.7.98', REPO = 'DgkYY/Torn-Helper';
   function maskKeys(t) { return String(t || '').replace(/\b[A-Za-z0-9]{16}\b/g, '[key]').replace(/(key=)[^&\s"']+/gi, '$1[key]'); }
   function bugReport() {
     var msgs = [], ms = UIROOT.querySelectorAll('.msg');
@@ -8352,7 +8379,7 @@
   setInterval(cstTick, 1000);
 
   /* Güncelleme notları: sürüm değişince atlanan tüm sürümleri sırayla göster */
-  var TH_VER = '1.7.97';
+  var TH_VER = '1.7.98';
   var PN_LOC = { o: ['Ayarlar › Diğer sayfalar', 'Settings › Other pages'], s: ['Ayarlar › Kenar çubuğu', 'Settings › Sidebar'], b: ['Ayarlar › Bildirimler', 'Settings › Notifications'], n: ['Ayarı yok, otomatik çalışır', 'No setting, works automatically'] };
   var CHANGES = [
     ['1.5.86', 'o', ['NPC mağazalarında Shop Analyzer: piyasa fiyatı ve tahmini kâr.'], ['Shop Analyzer in NPC shops: market price and estimated profit.']],
